@@ -26,6 +26,8 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,9 +102,13 @@ fun BirthMarkRoot(
         initialPage = TopLevelDestination.Today.ordinal,
         pageCount = { TopLevelDestination.entries.size },
     )
-    val selectedDestination = TopLevelDestination.entries[
-        pagerState.targetPage.coerceIn(TopLevelDestination.entries.indices)
-    ]
+    val selectedDestination by remember(pagerState) {
+        derivedStateOf {
+            TopLevelDestination.entries[
+                pagerState.targetPage.coerceIn(TopLevelDestination.entries.indices)
+            ]
+        }
+    }
     val showAddButton = showNavigationBar && selectedDestination != TopLevelDestination.Settings
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -246,33 +252,12 @@ fun BirthMarkRoot(
                 )
             }
 
-            AnimatedVisibility(
-                visible = showAddButton && fabVisible.value,
+            BirthMarkAddFab(
+                visible = showAddButton,
+                fabVisible = fabVisible,
                 modifier = Modifier.align(Alignment.BottomEnd),
-                enter = fadeIn(tween(160)) + scaleIn(
-                    animationSpec = tween(180),
-                    initialScale = 0.92f,
-                ),
-                exit = fadeOut(tween(120)) + scaleOut(
-                    animationSpec = tween(140),
-                    targetScale = 0.92f,
-                ),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(end = 16.dp, bottom = 80.dp),
-                ) {
-                    FloatingActionButton(
-                        onClick = { navController.navigate(AddEventRoute()) },
-                        shape = RoundedCornerShape(18.dp),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Add person")
-                    }
-                }
-            }
+                onClick = { navController.navigate(AddEventRoute()) },
+            )
 
             BirthMarkOverlayNavHost(
                 navController = navController,
@@ -299,6 +284,42 @@ fun BirthMarkRoot(
                         bottom = if (showAddButton) 148.dp else 96.dp,
                     ),
             )
+        }
+    }
+}
+
+@Composable
+private fun BirthMarkAddFab(
+    visible: Boolean,
+    fabVisible: State<Boolean>,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible && fabVisible.value,
+        modifier = modifier,
+        enter = fadeIn(tween(160)) + scaleIn(
+            animationSpec = tween(180),
+            initialScale = 0.92f,
+        ),
+        exit = fadeOut(tween(120)) + scaleOut(
+            animationSpec = tween(140),
+            targetScale = 0.92f,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(end = 16.dp, bottom = 80.dp),
+        ) {
+            FloatingActionButton(
+                onClick = onClick,
+                shape = RoundedCornerShape(18.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "Add person")
+            }
         }
     }
 }

@@ -266,459 +266,94 @@ fun SettingsScreen(
             fontWeight = FontWeight.Bold,
         )
 
-        SectionLabel("Appearance")
-        SettingsCard {
-            SettingRow(
-                icon = Icons.Rounded.Contrast,
-                title = "Theme",
-                shape = SettingsTopShape,
-                subtitle = settings.appearanceMode.label,
-                tone = SettingTone.Primary,
-                onClick = { showThemePicker = true },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.Palette,
-                title = "Colour scheme",
-                shape = SettingsMiddleShape,
-                subtitle = if (
-                    settings.dynamicColor &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                ) {
-                    "Following your wallpaper"
-                } else {
-                    schemeLabel
-                },
-                tone = SettingTone.Secondary,
-                onClick = onOpenColorScheme,
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.Animation,
-                title = "Expressive motion",
-                shape = SettingsMiddleShape,
-                subtitle = "Springier transitions and shapes",
-                tone = SettingTone.Tertiary,
-                trailing = {
-                    Switch(
-                        checked = settings.expressiveMotion,
-                        onCheckedChange = viewModel::setExpressiveMotion,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.Speed,
-                title = "High refresh rate",
-                shape = SettingsMiddleShape,
-                subtitle = "Keep the display at 120 Hz",
-                tone = SettingTone.Primary,
-                trailing = {
-                    Switch(
-                        checked = settings.highRefreshRate,
-                        onCheckedChange = viewModel::setHighRefreshRate,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.TextFields,
-                title = "System font",
-                shape = SettingsBottomShape,
-                subtitle = "Use your device font instead of Google Sans",
-                tone = SettingTone.Secondary,
-                trailing = {
-                    Switch(
-                        checked = settings.useSystemFont,
-                        onCheckedChange = viewModel::setUseSystemFont,
-                    )
-                },
-            )
-        }
+        AppearanceSettingsSection(
+            settings = settings,
+            schemeLabel = schemeLabel,
+            onOpenTheme = { showThemePicker = true },
+            onOpenColorScheme = onOpenColorScheme,
+            onExpressiveMotionChange = viewModel::setExpressiveMotion,
+            onHighRefreshRateChange = viewModel::setHighRefreshRate,
+            onUseSystemFontChange = viewModel::setUseSystemFont,
+        )
 
-        SectionLabel("Calendars")
-        SettingsCard {
-            SettingRow(
-                icon = Icons.Rounded.CheckCircle,
-                title = "Active calendars",
-                shape = SettingsTopShape,
-                subtitle = activeCalendars.joinToString(" and ") {
-                    CalendarSystems.shortLabel(it)
-                },
-                tone = SettingTone.Primary,
-                onClick = { showActiveCalendars = true },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.CalendarMonth,
-                title = "Default calendar",
-                shape = SettingsMiddleShape,
-                subtitle = "Used for new dates",
-                tone = SettingTone.Secondary,
-                onClick = { showCalendarPicker = true },
-                trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = CalendarSystems.shortLabel(defaultCalendar),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.TextFields,
-                title = "Date format",
-                shape = SettingsBottomShape,
-                subtitle = settings.dateFormatStyle.sample(locale),
-                tone = SettingTone.Tertiary,
-                onClick = { showDateFormatPicker = true },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-        }
+        CalendarSettingsSection(
+            activeCalendars = activeCalendars,
+            defaultCalendar = defaultCalendar,
+            dateFormatSample = settings.dateFormatStyle.sample(locale),
+            onOpenActiveCalendars = { showActiveCalendars = true },
+            onOpenDefaultCalendar = { showCalendarPicker = true },
+            onOpenDateFormat = { showDateFormatPicker = true },
+        )
 
-        SectionLabel("Events")
-        SettingsCard {
-            SettingRow(
-                icon = Icons.Rounded.Cake,
-                title = "Birthdays only",
-                shape = SettingsSingleShape,
-                subtitle = "Hide anniversaries and other dates",
-                tone = SettingTone.Primary,
-                trailing = {
-                    Switch(
-                        checked = settings.eventScope == EventScope.BIRTHDAYS_ONLY,
-                        onCheckedChange = { birthdaysOnly ->
-                            viewModel.setEventScope(
-                                if (birthdaysOnly) {
-                                    EventScope.BIRTHDAYS_ONLY
-                                } else {
-                                    EventScope.ALL_EVENTS
-                                },
-                            )
-                        },
-                    )
-                },
-            )
-        }
+        EventSettingsSection(
+            birthdaysOnly = settings.eventScope == EventScope.BIRTHDAYS_ONLY,
+            onBirthdaysOnlyChange = { birthdaysOnly ->
+                viewModel.setEventScope(
+                    if (birthdaysOnly) {
+                        EventScope.BIRTHDAYS_ONLY
+                    } else {
+                        EventScope.ALL_EVENTS
+                    },
+                )
+            },
+        )
 
-        SectionLabel("Reminders")
-        SettingsCard {
-            SettingRow(
-                icon = Icons.Rounded.NotificationsActive,
-                title = "Default reminder time",
-                shape = SettingsTopShape,
-                subtitle = "Starts new reminder schedules",
-                tone = SettingTone.Primary,
-                onClick = { showDefaultReminderTimePicker = true },
-                trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = reminderTimeLabel(
-                                PersonReminder(
-                                    hour = settings.defaultReminderTime.hour,
-                                    minute = settings.defaultReminderTime.minute,
-                                ),
-                                locale,
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.Bedtime,
-                title = "Quiet hours",
-                shape = SettingsBottomShape,
-                subtitle = "Mute reminders overnight",
-                tone = SettingTone.Secondary,
-                trailing = {
-                    Switch(
-                        checked = settings.quietHoursEnabled,
-                        onCheckedChange = viewModel::setQuietHoursEnabled,
-                    )
-                },
-            )
-        }
+        ReminderSettingsSection(
+            defaultReminderLabel = reminderTimeLabel(
+                PersonReminder(
+                    hour = settings.defaultReminderTime.hour,
+                    minute = settings.defaultReminderTime.minute,
+                ),
+                locale,
+            ),
+            quietHoursEnabled = settings.quietHoursEnabled,
+            onOpenDefaultReminder = { showDefaultReminderTimePicker = true },
+            onQuietHoursChange = viewModel::setQuietHoursEnabled,
+        )
 
-        SectionLabel("Data")
-        SettingsCard {
-            SettingRow(
-                icon = Icons.Rounded.FileDownload,
-                title = "Export data",
-                shape = SettingsTopShape,
-                subtitle = "Save a backup as JSON",
-                tone = SettingTone.Primary,
-                onClick = {
-                    exportLauncher.launch("birthmark-backup-${LocalDate.now()}.json")
-                },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.FileUpload,
-                title = "Import data",
-                shape = SettingsMiddleShape,
-                subtitle = "Restore from a backup",
-                tone = SettingTone.Secondary,
-                onClick = {
-                    importLauncher.launch(arrayOf("application/json", "text/plain"))
-                },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.Contacts,
-                title = "Import from contacts",
-                shape = SettingsMiddleShape,
-                subtitle = "Add people with birthdays from your address book",
-                tone = SettingTone.Tertiary,
-                onClick = ::requestContactImport,
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.DeleteOutline,
-                title = "Recently deleted",
-                shape = SettingsBottomShape,
-                subtitle = "Restore people you removed",
-                tone = SettingTone.Secondary,
-                onClick = onOpenTrash,
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-        }
+        DataSettingsSection(
+            onExport = {
+                exportLauncher.launch("birthmark-backup-${LocalDate.now()}.json")
+            },
+            onImport = {
+                importLauncher.launch(arrayOf("application/json", "text/plain"))
+            },
+            onImportContacts = ::requestContactImport,
+            onOpenTrash = onOpenTrash,
+        )
 
-        SectionLabel("About")
-        SettingsCard {
-            SettingRow(
-                icon = Icons.Rounded.SystemUpdate,
-                title = "Check for updates",
-                shape = SettingsTopShape,
-                subtitle = when {
-                    updateState.checking -> "Checking for updates…"
-                    availableUpdate != null ->
-                        "Version ${availableUpdate.versionName} is available"
-                    updateState.error != null -> "Couldn't check for updates"
-                    else -> "You're on version ${BuildConfig.VERSION_NAME}"
-                },
-                tone = SettingTone.Primary,
-                onClick = { updateViewModel.checkForUpdates(manual = true) },
-                trailing = {
-                    if (availableUpdate != null) {
-                        Text(
-                            text = "New",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.Info,
-                title = "BirthMark",
-                shape = SettingsMiddleShape,
-                subtitle = "Version ${BuildConfig.VERSION_NAME} · GPL-3.0",
-                tone = SettingTone.Primary,
-                onClick = { uriHandler.openUri(GitHubReleasesUrl) },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = "Open releases",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.RestartAlt,
-                title = "Replay setup",
-                shape = SettingsMiddleShape,
-                subtitle = "Walk through the welcome steps again",
-                tone = SettingTone.Tertiary,
-                onClick = { showReplayDialog = true },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-            )
-            SettingRow(
-                icon = Icons.Rounded.Code,
-                title = "Source code",
-                shape = SettingsBottomShape,
-                subtitle = "github.com/swopnil7/BirthMark",
-                tone = SettingTone.Secondary,
-                onClick = { uriHandler.openUri(GitHubRepoUrl) },
-                trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "GPL-3.0",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = "Open source code",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "Made for the people you never want to forget.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
+        AboutSettingsSection(
+            versionName = BuildConfig.VERSION_NAME,
+            checking = updateState.checking,
+            availableVersionName = availableUpdate?.versionName,
+            hasError = updateState.error != null,
+            onCheckForUpdates = { updateViewModel.checkForUpdates(manual = true) },
+            onOpenReleases = { uriHandler.openUri(GitHubReleasesUrl) },
+            onReplaySetup = { showReplayDialog = true },
+            onOpenSource = { uriHandler.openUri(GitHubRepoUrl) },
         )
     }
 
     if (showThemePicker) {
-        AlertDialog(
-            onDismissRequest = { showThemePicker = false },
-            title = { Text("Theme") },
-            text = {
-                Column {
-                    AppearanceMode.entries.forEach { mode ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    viewModel.setAppearanceMode(mode)
-                                    showThemePicker = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = mode == settings.appearanceMode,
-                                onClick = null,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = mode.label,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                    }
-                }
+        ThemePickerDialog(
+            selected = settings.appearanceMode,
+            onSelect = { mode ->
+                viewModel.setAppearanceMode(mode)
+                showThemePicker = false
             },
-            confirmButton = {
-                TextButton(onClick = { showThemePicker = false }) {
-                    Text("Done")
-                }
-            },
+            onDismiss = { showThemePicker = false },
         )
     }
 
     if (showCalendarPicker) {
-        AlertDialog(
-            onDismissRequest = { showCalendarPicker = false },
-            title = { Text("Default calendar") },
-            text = {
-                Column {
-                    activeCalendars.forEach { option ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    viewModel.setDefaultCalendar(option.id)
-                                    showCalendarPicker = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = option.id == settings.defaultCalendarId,
-                                onClick = null,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = CalendarSystems.choiceLabel(option),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = CalendarSystems.description(option),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
+        DefaultCalendarDialog(
+            calendars = activeCalendars,
+            selectedId = settings.defaultCalendarId,
+            onSelect = { calendarId ->
+                viewModel.setDefaultCalendar(calendarId)
+                showCalendarPicker = false
             },
-            confirmButton = {
-                TextButton(onClick = { showCalendarPicker = false }) {
-                    Text("Done")
-                }
-            },
+            onDismiss = { showCalendarPicker = false },
         )
     }
 
@@ -736,30 +371,12 @@ fun SettingsScreen(
     }
 
     if (showReplayDialog) {
-        AlertDialog(
-            onDismissRequest = { showReplayDialog = false },
-            title = { Text("Replay setup?") },
-            text = {
-                Text(
-                    "You'll walk through the welcome steps again. " +
-                        "Your birthdays and settings stay as they are.",
-                )
+        ReplaySetupDialog(
+            onReplay = {
+                showReplayDialog = false
+                viewModel.replayOnboarding()
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showReplayDialog = false
-                        viewModel.replayOnboarding()
-                    },
-                ) {
-                    Text("Replay")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showReplayDialog = false }) {
-                    Text("Cancel")
-                }
-            },
+            onDismiss = { showReplayDialog = false },
         )
     }
 
@@ -776,109 +393,13 @@ fun SettingsScreen(
     }
 
     if (showDateFormatPicker) {
-        AlertDialog(
-            onDismissRequest = { showDateFormatPicker = false },
-            title = { Text("Date format") },
-            text = {
-                DateFormatChoice(
-                    selected = settings.dateFormatStyle,
-                    onSelect = {
-                        viewModel.setDateFormatStyle(it)
-                        showDateFormatPicker = false
-                    },
-                )
+        DateFormatDialog(
+            selected = settings.dateFormatStyle,
+            onSelect = {
+                viewModel.setDateFormatStyle(it)
+                showDateFormatPicker = false
             },
-            confirmButton = {
-                TextButton(onClick = { showDateFormatPicker = false }) {
-                    Text("Done")
-                }
-            },
+            onDismiss = { showDateFormatPicker = false },
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ActiveCalendarsSheet(
-    activeIds: Set<String>,
-    onToggle: (String, Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp),
-        ) {
-            Text(
-                text = "Active calendars",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Choose which calendars appear in BirthMark.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(14.dp))
-
-            CalendarSystems.all.forEach { calendar ->
-                val checked = calendar.id in activeIds
-                val canToggle = !checked || activeIds.size > 1
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .toggleable(
-                            value = checked,
-                            enabled = canToggle,
-                            role = Role.Checkbox,
-                            onValueChange = { onToggle(calendar.id, it) },
-                        )
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = checked,
-                        onCheckedChange = null,
-                        enabled = canToggle,
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = CalendarSystems.choiceLabel(calendar),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = CalendarSystems.description(calendar),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            if (activeIds.size == 1) {
-                Text(
-                    text = "At least one calendar stays active.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 52.dp, top = 2.dp),
-                )
-            }
-
-        }
     }
 }

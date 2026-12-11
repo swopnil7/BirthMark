@@ -177,7 +177,11 @@ fun CalendarScreen(
                 if (date.isBefore(firstAdDate) || date.isAfter(lastAdDate)) {
                     null
                 } else {
-                    val calendarDate = calendar.fromGregorian(date)
+                    val calendarDate = if (occurrence.calendarId == calendar.id) {
+                        occurrence.next.calendarDate
+                    } else {
+                        calendar.fromGregorian(date)
+                    }
                     if (
                         calendarDate.year == safeYear &&
                         calendarDate.month == selectedMonth.month &&
@@ -421,160 +425,5 @@ fun CalendarScreen(
             events = selectedDay?.let { eventsByDay[it] }.orEmpty(),
             shortDateFormatter = dateFormatters.short,
         )
-    }
-}
-
-@Composable
-private fun DayCell(
-    day: Int?,
-    isToday: Boolean,
-    isSelected: Boolean,
-    hasEvent: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .aspectRatio(1f)
-            .padding(2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (day != null) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            isSelected -> MaterialTheme.colorScheme.primary
-                            isToday -> MaterialTheme.colorScheme.primaryContainer
-                            else -> Color.Transparent
-                        },
-                    )
-                    .clickable(onClick = onClick),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = day.toString(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                    color = when {
-                        isSelected -> MaterialTheme.colorScheme.onPrimary
-                        isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                )
-                if (hasEvent) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 5.dp)
-                            .size(4.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                            ),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelectedDayCard(
-    selectedDateLabel: String?,
-    events: List<PersonEventOccurrence>,
-    shortDateFormatter: DateTimeFormatter,
-) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = LocalBirthMarkCardColor.current,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-        ) {
-            Text(
-                text = selectedDateLabel ?: "Pick a day",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(10.dp))
-            if (events.isEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ) {
-                        Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.CalendarMonth,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "Nothing scheduled",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "A free square on the calendar.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            } else {
-                events.forEachIndexed { index, entry ->
-                    if (index > 0) {
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        InitialsAvatar(
-                            name = entry.person.name,
-                            size = 42.dp,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            contactId = entry.person.contactId,
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = entry.displayName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = buildString {
-                                    append(entry.eventLabel)
-                                    entry.ageLabel()?.let {
-                                        append(" · ")
-                                        append(it)
-                                    }
-                                    append(" · ")
-                                    append(entry.next.date.format(shortDateFormatter))
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }

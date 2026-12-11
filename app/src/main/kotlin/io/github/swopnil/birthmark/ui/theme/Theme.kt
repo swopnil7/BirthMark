@@ -54,35 +54,38 @@ fun BirthMarkTheme(
     val fallbackScheme = remember(colorSchemeId, darkTheme) {
         colorSchemeFor(colorSchemePreset(colorSchemeId), darkTheme)
     }
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme ->
-            dynamicDarkColorScheme(context)
+    val colorScheme = remember(context, darkTheme, dynamicColor, fallbackScheme) {
+        when {
+            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme ->
+                dynamicDarkColorScheme(context)
 
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            dynamicLightColorScheme(context)
+            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                dynamicLightColorScheme(context)
 
-        else -> fallbackScheme
+            else -> fallbackScheme
+        }
     }
     val typography = remember(useSystemFont) { birthMarkTypography(useSystemFont) }
-
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        motionScheme = if (expressiveMotion) {
-            MotionScheme.expressive()
-        } else {
-            MotionScheme.standard()
-        },
-        shapes = BirthMarkShapes,
-        typography = typography,
-    ) {
-        val isDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        val cardColor = if (isDynamic) {
+    val motionScheme = remember(expressiveMotion) {
+        if (expressiveMotion) MotionScheme.expressive() else MotionScheme.standard()
+    }
+    val isDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val cardColor = remember(colorScheme, isDynamic) {
+        if (isDynamic) {
             colorScheme.onSurface
                 .copy(alpha = 0.08f)
                 .compositeOver(colorScheme.surfaceContainerHigh)
         } else {
             colorScheme.surfaceContainerHigh
         }
+    }
+
+    MaterialExpressiveTheme(
+        colorScheme = colorScheme,
+        motionScheme = motionScheme,
+        shapes = BirthMarkShapes,
+        typography = typography,
+    ) {
         CompositionLocalProvider(
             LocalContentColor provides colorScheme.onBackground,
             LocalBirthMarkCardColor provides cardColor,
