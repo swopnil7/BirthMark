@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "BirthMark"
 include(":app")
+include(":benchmark")
+include(":baselineprofile")
