@@ -69,6 +69,17 @@ class NewCalendarSystemsTest {
     }
 
     @Test
+    fun `bengali month lengths follow leap years`() {
+        val calendar = BengaliCalendarSystem
+
+        assertThat(calendar.daysInMonth(1430, 11)).isEqualTo(30)
+        assertThat(calendar.daysInMonth(1431, 11)).isEqualTo(29)
+        repeat(3) {
+            assertThat(calendar.daysInMonth(1430, 11)).isEqualTo(30)
+        }
+    }
+
+    @Test
     fun `calendar registry exposes the new calendars`() {
         assertThat(CalendarSystems.byId("chinese_lunisolar")).isEqualTo(ChineseCalendarSystem)
         assertThat(CalendarSystems.byId("islamic_hijri")).isEqualTo(HijriCalendarSystem)

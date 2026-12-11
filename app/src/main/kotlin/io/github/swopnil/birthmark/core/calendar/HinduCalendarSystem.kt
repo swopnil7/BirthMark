@@ -14,6 +14,7 @@ object HinduCalendarSystem : CalendarSystem {
     override val id: String = "hindu_lunisolar"
     override val displayName: String = "Hindu lunisolar"
     override val shortLabel: String = "HL"
+    override val supportsLeapMonths: Boolean = true
     override val monthNames: List<String> = listOf(
         "Chaitra",
         "Vaisakha",

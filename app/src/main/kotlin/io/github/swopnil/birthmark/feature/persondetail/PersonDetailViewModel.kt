@@ -1,5 +1,6 @@
 package io.github.swopnil.birthmark.feature.persondetail
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.swopnil.birthmark.core.calendar.CalendarSystems
@@ -21,17 +22,26 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.time.LocalTime
 import kotlinx.coroutines.launch
 
+@Immutable
 data class PersonDetailUiState(
     val loading: Boolean = true,
     val person: Person? = null,
     val next: PersonEventOccurrence? = null,
     val linkedContact: LinkedContact? = null,
     val defaultReminderTime: LocalTime = LocalTime.of(9, 0),
-    val activeCalendarIds: Set<String> = CalendarSystems.all.map { it.id }.toSet(),
+    val activeCalendarIds: Set<String> = CalendarSystems.allIds,
     val eventScope: EventScope = EventScope.BIRTHDAYS_ONLY,
+)
+
+private data class DetailSettings(
+    val eventScope: EventScope,
+    val defaultReminderTime: LocalTime,
+    val activeCalendarIds: Set<String>,
 )
 
 class PersonDetailViewModel(
@@ -51,7 +61,15 @@ class PersonDetailViewModel(
         loadJob = viewModelScope.launch {
             combine(
                 repository.observePerson(personId),
-                settingsRepository.settings,
+                settingsRepository.settings
+                    .map { settings ->
+                        DetailSettings(
+                            eventScope = settings.eventScope,
+                            defaultReminderTime = settings.defaultReminderTime,
+                            activeCalendarIds = settings.activeCalendarIds,
+                        )
+                    }
+                    .distinctUntilChanged(),
             ) { person, settings -> person to settings }.collect { (person, settings) ->
                 if (person == null) {
                     contactJob?.cancel()

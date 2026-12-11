@@ -46,6 +46,7 @@ interface CalendarSystem {
     val displayName: String
     val shortLabel: String
     val monthNames: List<String>
+    val supportsLeapMonths: Boolean get() = false
 
     fun toGregorian(date: CalendarDate): LocalDate
 
@@ -86,6 +87,12 @@ interface CalendarSystem {
     fun isValid(date: CalendarDate): Boolean
 
     fun recurrenceDate(date: CalendarDate, year: Int): CalendarDate {
+        if (!supportsLeapMonths && !date.leapMonth && !date.leapDay) {
+            val day = date.day.coerceAtMost(
+                runCatching { daysInMonth(year, date.month) }.getOrDefault(date.day),
+            )
+            return CalendarDate(year, date.month, day)
+        }
         val options = monthOptions(year)
         val month = options.firstOrNull {
             it.month == date.month && it.leap == date.leapMonth

@@ -29,23 +29,37 @@ object BengaliCalendarSystem : CalendarSystem {
     private fun startOfYear(year: Int): LocalDate =
         LocalDate.of(year + GREGORIAN_OFFSET, 4, 14)
 
-    private fun monthDays(year: Int): IntArray {
-        val leapYear = Year.isLeap(year + GREGORIAN_OFFSET + 1L)
-        return intArrayOf(
-            31,
-            31,
-            31,
-            31,
-            31,
-            31,
-            30,
-            30,
-            30,
-            30,
-            if (leapYear) 30 else 29,
-            30,
-        )
-    }
+    private val commonMonthDays = intArrayOf(
+        31,
+        31,
+        31,
+        31,
+        31,
+        31,
+        30,
+        30,
+        30,
+        30,
+        29,
+        30,
+    )
+    private val leapMonthDays = intArrayOf(
+        31,
+        31,
+        31,
+        31,
+        31,
+        31,
+        30,
+        30,
+        30,
+        30,
+        30,
+        30,
+    )
+
+    private fun monthDays(year: Int): IntArray =
+        if (Year.isLeap(year + GREGORIAN_OFFSET + 1L)) leapMonthDays else commonMonthDays
 
     override fun toGregorian(date: CalendarDate): LocalDate {
         if (!isValid(date)) {

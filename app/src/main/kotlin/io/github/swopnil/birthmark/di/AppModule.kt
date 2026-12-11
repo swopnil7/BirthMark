@@ -20,11 +20,15 @@ import io.github.swopnil.birthmark.feature.settings.SettingsViewModel
 import io.github.swopnil.birthmark.feature.today.TodayViewModel
 import io.github.swopnil.birthmark.feature.trash.TrashViewModel
 import io.github.swopnil.birthmark.feature.update.UpdateViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val appModule = module {
+    single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single {
         Room.databaseBuilder(
             androidContext(),
@@ -42,9 +46,9 @@ val appModule = module {
         ).build()
     }
     single { get<BirthMarkDatabase>().personDao() }
-    single { PersonRepository(get()) }
+    single { PersonRepository(get(), get()) }
     single { UndoDeleteStore() }
-    single { SettingsRepository(androidContext()) }
+    single { SettingsRepository(androidContext(), get()) }
     single { ContactRepository(androidContext()) }
     single { ContactsImporter(get(), get(), get()) }
     single { BackupManager(get()) }

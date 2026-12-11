@@ -29,48 +29,60 @@ object BikramSambatCalendarSystem : CalendarSystem {
         val monthDays: IntArray,
     )
 
-    private val yearData: Map<Int, YearData> by lazy {
+    private val yearData: Array<YearData> by lazy {
+        val rows = arrayOfNulls<YearData>(BsData.MAX_YEAR - BsData.MIN_YEAR + 1)
         BsData.raw
             .lineSequence()
             .filter { it.isNotBlank() }
-            .associate { line ->
+            .forEach { line ->
                 val parts = line.split(',')
                 val year = parts[0].toInt()
                 val start = LocalDate.parse(parts[1])
                 val monthDays = IntArray(12) { index -> parts[2 + index].toInt() }
-                year to YearData(start, monthDays)
+                rows[year - BsData.MIN_YEAR] = YearData(start, monthDays)
             }
+        Array(rows.size) { index ->
+            requireNotNull(rows[index]) {
+                "Missing BS data for ${BsData.MIN_YEAR + index}"
+            }
+        }
     }
 
-    private val sortedYears: List<Int> by lazy { yearData.keys.sorted() }
-
-    private val firstSupportedDate: LocalDate by lazy {
-        yearData.getValue(BsData.MIN_YEAR).start
+    private val startEpochDays: LongArray by lazy {
+        LongArray(yearData.size) { index -> yearData[index].start.toEpochDay() }
     }
+
+    private val firstSupportedDate: LocalDate by lazy { yearData.first().start }
 
     private val lastSupportedDate: LocalDate by lazy {
-        val lastYear = yearData.getValue(BsData.MAX_YEAR)
-        lastYear.start.plusDays(lastYear.monthDays.sum().toLong() - 1)
+        yearData.last().let { lastYear ->
+            lastYear.start.plusDays(lastYear.monthDays.sum().toLong() - 1)
+        }
     }
 
-    private fun dataFor(year: Int): YearData =
-        yearData[year] ?: throw CalendarOutOfRangeException(
-            "BS year $year is outside the supported range ${BsData.MIN_YEAR}..${BsData.MAX_YEAR}",
-        )
+    private fun dataFor(year: Int): YearData {
+        val index = year - BsData.MIN_YEAR
+        if (index !in yearData.indices) {
+            throw CalendarOutOfRangeException(
+                "BS year $year is outside the supported range ${BsData.MIN_YEAR}..${BsData.MAX_YEAR}",
+            )
+        }
+        return yearData[index]
+    }
 
     private fun yearFor(date: LocalDate): Int {
+        val epochDay = date.toEpochDay()
         var low = 0
-        var high = sortedYears.lastIndex
+        var high = startEpochDays.lastIndex
         while (low <= high) {
             val mid = (low + high) ushr 1
-            val candidate = sortedYears[mid]
-            if (yearData.getValue(candidate).start <= date) {
+            if (startEpochDays[mid] <= epochDay) {
                 low = mid + 1
             } else {
                 high = mid - 1
             }
         }
-        return sortedYears[high]
+        return BsData.MIN_YEAR + high
     }
 
     override fun toGregorian(date: CalendarDate): LocalDate {
@@ -96,7 +108,7 @@ object BikramSambatCalendarSystem : CalendarSystem {
             )
         }
         val year = yearFor(date)
-        val data = yearData.getValue(year)
+        val data = dataFor(year)
         var remaining = ChronoUnit.DAYS.between(data.start, date).toInt()
         for (month in 1..12) {
             val daysInMonth = data.monthDays[month - 1]
@@ -117,5 +129,5 @@ object BikramSambatCalendarSystem : CalendarSystem {
         !date.leapMonth &&
             !date.leapDay &&
             date.year in BsData.MIN_YEAR..BsData.MAX_YEAR &&
-            date.day <= yearData.getValue(date.year).monthDays[date.month - 1]
+            date.day <= dataFor(date.year).monthDays[date.month - 1]
 }

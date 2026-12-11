@@ -5,13 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.swopnil.birthmark.core.data.PersonRepository
 import io.github.swopnil.birthmark.core.data.SettingsRepository
+import io.github.swopnil.birthmark.core.model.EventScope
 import io.github.swopnil.birthmark.core.model.PeopleEventFilter
 import io.github.swopnil.birthmark.core.model.PeopleSort
 import io.github.swopnil.birthmark.core.model.PeopleViewFilters
 import io.github.swopnil.birthmark.core.model.Person
 import io.github.swopnil.birthmark.core.model.PersonEventOccurrence
+import io.github.swopnil.birthmark.core.model.PersonWithNext
 import io.github.swopnil.birthmark.core.model.Relationship
 import io.github.swopnil.birthmark.core.model.applyPeopleViewItems
+import io.github.swopnil.birthmark.core.model.nextOccurrence
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +60,12 @@ private data class PeopleFilters(
     val sort: PeopleSort,
 )
 
+private data class ScopedPeople(
+    val people: List<PersonWithNext>,
+    val allTags: List<String>,
+    val scope: EventScope,
+)
+
 class PeopleViewModel(
     private val repository: PersonRepository,
     settingsRepository: SettingsRepository,
@@ -96,31 +105,39 @@ class PeopleViewModel(
         )
     }
 
-    val uiState = combine(
+    private val scopedPeople = combine(
         repository.observePeople(),
-        filters,
-        settingsRepository.settings,
-    ) { people, currentFilters, settings ->
+        settingsRepository.settings.map { it.eventScope }.distinctUntilChanged(),
+    ) { people, scope ->
         val today = LocalDate.now()
-        val scope = settings.eventScope
         val visiblePeople = people.filter {
             scope.includesOtherEvents || it.birthday != null
         }
-        val allTags = visiblePeople
-            .flatMap { it.tags }
-            .distinctBy { it.lowercase() }
-            .sortedBy { it.lowercase() }
-        val eventFilter = currentFilters.event.takeIf { scope.includesOtherEvents }
-        val filtered = visiblePeople.applyPeopleViewItems(
-            filters = PeopleViewFilters(
+        ScopedPeople(
+            people = visiblePeople.map { person ->
+                PersonWithNext(person, person.nextOccurrence(today, scope))
+            },
+            allTags = visiblePeople
+                .flatMap { it.tags }
+                .distinctBy { it.lowercase() }
+                .sortedBy { it.lowercase() },
+            scope = scope,
+        )
+    }.flowOn(Dispatchers.Default)
+
+    val uiState = combine(
+        scopedPeople,
+        filters,
+    ) { scoped, currentFilters ->
+        val eventFilter = currentFilters.event.takeIf { scoped.scope.includesOtherEvents }
+        val filtered = scoped.people.applyPeopleViewItems(
+            PeopleViewFilters(
                 query = currentFilters.query,
                 relationship = currentFilters.relationship,
                 event = eventFilter,
                 tag = currentFilters.tag,
                 sort = currentFilters.sort,
             ),
-            today = today,
-            scope = scope,
         ).map { item -> PersonListItem(item.person, item.next) }
 
         PeopleUiState(
@@ -130,9 +147,9 @@ class PeopleViewModel(
             tagFilter = currentFilters.tag,
             sort = currentFilters.sort,
             people = filtered,
-            allTags = allTags,
-            totalPeople = visiblePeople.size,
-            eventFilterAvailable = scope.includesOtherEvents,
+            allTags = scoped.allTags,
+            totalPeople = scoped.people.size,
+            eventFilterAvailable = scoped.scope.includesOtherEvents,
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,

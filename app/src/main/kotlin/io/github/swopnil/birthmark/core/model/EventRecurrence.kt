@@ -32,12 +32,15 @@ object EventRecurrence {
             adDate = calendar.toGregorian(calendarDate)
         }
 
-        val originalDate = calendar.toGregorian(date)
         return NextBirthday(
             date = adDate,
             calendarDate = calendarDate,
             daysUntil = ChronoUnit.DAYS.between(today, adDate),
-            age = if (yearKnown) adDate.year - originalDate.year else null,
+            age = if (yearKnown) {
+                adDate.year - calendar.toGregorian(date).year
+            } else {
+                null
+            },
         )
     }
 

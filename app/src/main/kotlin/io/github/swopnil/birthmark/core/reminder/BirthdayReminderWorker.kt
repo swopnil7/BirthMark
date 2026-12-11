@@ -39,10 +39,10 @@ class BirthdayReminderWorker(
         val deliveryStore = ReminderDeliveryStore(applicationContext)
         deliveryStore.clearExpiredSnoozes()
 
-        val settings = settingsRepository.settings.first()
+        val settings = settingsRepository.current()
         if (settings.quietHoursEnabled && isQuietHours()) return Result.success()
 
-        val people = personRepository.observePeople().first()
+        val people = personRepository.getRemindablePeople()
         val lookback = if (inputData.getBoolean(ReminderScheduler.INPUT_SNOOZE, false)) {
             Duration.ofHours(24)
         } else {
@@ -56,6 +56,7 @@ class BirthdayReminderWorker(
 
         val unsent = due.filterNot { deliveryStore.isSent(it.deliveryKey) }
         if (unsent.isEmpty()) return Result.success()
+        ensureNotificationChannel()
 
         unsent
             .groupBy { candidate ->
@@ -84,14 +85,9 @@ class BirthdayReminderWorker(
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    @SuppressLint("MissingPermission")
-    private fun showNotification(
-        key: ReminderGroupKey,
-        candidates: List<ReminderCandidate>,
-        deliveryStore: ReminderDeliveryStore,
-    ) {
-        val manager = NotificationManagerCompat.from(applicationContext)
-        manager.createNotificationChannel(
+    private fun ensureNotificationChannel() {
+        if (channelCreated) return
+        NotificationManagerCompat.from(applicationContext).createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
                 "Birthday and event reminders",
@@ -100,7 +96,16 @@ class BirthdayReminderWorker(
                 description = "A gentle nudge for the dates you care about"
             },
         )
+        channelCreated = true
+    }
 
+    @SuppressLint("MissingPermission")
+    private fun showNotification(
+        key: ReminderGroupKey,
+        candidates: List<ReminderCandidate>,
+        deliveryStore: ReminderDeliveryStore,
+    ) {
+        val manager = NotificationManagerCompat.from(applicationContext)
         val notificationId = notificationId(key)
         val single = candidates.singleOrNull()?.occurrence
         val contentIntent = PendingIntent.getActivity(
@@ -279,5 +284,7 @@ class BirthdayReminderWorker(
 
     private companion object {
         const val CHANNEL_ID = "birthday_reminders"
+        @Volatile
+        var channelCreated = false
     }
 }

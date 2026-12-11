@@ -1,5 +1,6 @@
 package io.github.swopnil.birthmark.feature.today
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.swopnil.birthmark.core.data.PersonRepository
@@ -11,9 +12,12 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+@Immutable
 data class TodayUiState(
     val today: LocalDate = LocalDate.now(),
     val todayPeople: List<PersonEventOccurrence> = emptyList(),
@@ -29,10 +33,9 @@ class TodayViewModel(
 ) : ViewModel() {
     val uiState = combine(
         repository.observePeople(),
-        settingsRepository.settings,
-    ) { people, settings ->
+        settingsRepository.settings.map { it.eventScope }.distinctUntilChanged(),
+    ) { people, scope ->
         val today = LocalDate.now()
-        val scope = settings.eventScope
         val visiblePeople = people.filter {
             scope.includesOtherEvents || it.birthday != null
         }

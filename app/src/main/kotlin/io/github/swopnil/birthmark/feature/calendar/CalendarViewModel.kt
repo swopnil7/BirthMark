@@ -9,6 +9,7 @@ import io.github.swopnil.birthmark.core.model.EventScope
 import io.github.swopnil.birthmark.core.model.Person
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -18,10 +19,10 @@ class CalendarViewModel(
 ) : ViewModel() {
     val people = combine(
         repository.observePeople(),
-        settingsRepository.settings,
-    ) { people, settings ->
+        settingsRepository.settings.map { it.eventScope }.distinctUntilChanged(),
+    ) { people, scope ->
         people.filter {
-            settings.eventScope.includesOtherEvents || it.birthday != null
+            scope.includesOtherEvents || it.birthday != null
         }
     }
         .stateIn(
@@ -32,6 +33,7 @@ class CalendarViewModel(
 
     val eventScope = settingsRepository.settings
         .map { it.eventScope }
+        .distinctUntilChanged()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -40,9 +42,10 @@ class CalendarViewModel(
 
     val activeCalendarIds = settingsRepository.settings
         .map { it.activeCalendarIds }
+        .distinctUntilChanged()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = CalendarSystems.all.map { it.id }.toSet(),
+            initialValue = CalendarSystems.allIds,
         )
 }

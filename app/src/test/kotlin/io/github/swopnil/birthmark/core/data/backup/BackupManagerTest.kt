@@ -8,7 +8,6 @@ import io.github.swopnil.birthmark.core.model.EventType
 import io.github.swopnil.birthmark.core.model.PersonReminder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
@@ -19,10 +18,12 @@ class BackupManagerTest {
 
     private lateinit var repository: PersonRepository
     private lateinit var backupManager: BackupManager
+    private lateinit var dao: FakePersonDao
 
     @Before
     fun setUp() {
-        repository = PersonRepository(FakePersonDao())
+        dao = FakePersonDao()
+        repository = PersonRepository(dao)
         backupManager = BackupManager(repository)
     }
 
@@ -57,8 +58,9 @@ class BackupManagerTest {
 
         assertThat(result.imported).isEqualTo(2)
         assertThat(result.skipped).isEqualTo(0)
+        assertThat(dao.insertAllCalls).isEqualTo(1)
 
-        val people = repository.observePeople().first()
+        val people = repository.getAll()
         assertThat(people.map { it.name }).containsExactly("Asha", "Bikash")
         assertThat(people.first { it.name == "Bikash" }.birthday.toString())
             .isEqualTo("2080-01-01")
@@ -98,7 +100,7 @@ class BackupManagerTest {
 
         assertThat(result.imported).isEqualTo(0)
         assertThat(result.skipped).isEqualTo(4)
-        assertThat(repository.observePeople().first()).isEmpty()
+        assertThat(repository.getAll()).isEmpty()
     }
 
     @Test
@@ -121,7 +123,7 @@ class BackupManagerTest {
         assertThat(first.imported).isEqualTo(1)
         assertThat(second.imported).isEqualTo(0)
         assertThat(second.skipped).isEqualTo(1)
-        assertThat(repository.observePeople().first()).hasSize(1)
+        assertThat(repository.getAll()).hasSize(1)
     }
 
     @Test
@@ -141,7 +143,7 @@ class BackupManagerTest {
             """.trimIndent(),
         )
 
-        val person = repository.observePeople().first().single()
+        val person = repository.getAll().single()
         assertThat(person.yearKnown).isFalse()
     }
 
@@ -162,13 +164,13 @@ class BackupManagerTest {
 
         assertThat(backupManager.import(json).imported).isEqualTo(1)
 
-        val person = repository.observePeople().first().single()
+        val person = repository.getAll().single()
         assertThat(person.tags).containsExactly("family", "school").inOrder()
 
         val secondRepository = PersonRepository(FakePersonDao())
         BackupManager(secondRepository).import(backupManager.export())
 
-        assertThat(secondRepository.observePeople().first().single().tags)
+        assertThat(secondRepository.getAll().single().tags)
             .containsExactly("family", "school").inOrder()
     }
 
@@ -192,7 +194,7 @@ class BackupManagerTest {
 
         assertThat(backupManager.import(json).imported).isEqualTo(1)
 
-        val person = repository.observePeople().first().single()
+        val person = repository.getAll().single()
         assertThat(person.reminders).containsExactly(
             PersonReminder(daysBefore = 0, hour = 9, minute = 0),
             PersonReminder(daysBefore = 7, hour = 8, minute = 30),
@@ -201,7 +203,7 @@ class BackupManagerTest {
         val secondRepository = PersonRepository(FakePersonDao())
         BackupManager(secondRepository).import(backupManager.export())
 
-        assertThat(secondRepository.observePeople().first().single().reminders)
+        assertThat(secondRepository.getAll().single().reminders)
             .containsExactly(
                 PersonReminder(daysBefore = 0, hour = 9, minute = 0),
                 PersonReminder(daysBefore = 7, hour = 8, minute = 30),
@@ -224,7 +226,7 @@ class BackupManagerTest {
             """.trimIndent(),
         )
 
-        assertThat(repository.observePeople().first().single().reminders)
+        assertThat(repository.getAll().single().reminders)
             .containsExactly(PersonReminder())
     }
 
@@ -256,7 +258,7 @@ class BackupManagerTest {
         val result = backupManager.import(json)
         assertThat(result.imported).isEqualTo(1)
 
-        val person = repository.observePeople().first().single()
+        val person = repository.getAll().single()
         assertThat(person.events).hasSize(1)
         assertThat(person.events.single().type).isEqualTo(EventType.ANNIVERSARY)
         assertThat(person.events.single().title).isEqualTo("Wedding anniversary")
@@ -266,7 +268,7 @@ class BackupManagerTest {
         val secondManager = BackupManager(secondRepository)
         secondManager.import(exported)
 
-        val restored = secondRepository.observePeople().first().single()
+        val restored = secondRepository.getAll().single()
         assertThat(restored.events).hasSize(1)
         assertThat(restored.events.single().date.toString()).isEqualTo("2010-11-20")
     }
@@ -298,7 +300,7 @@ class BackupManagerTest {
 
         assertThat(backupManager.import(json).imported).isEqualTo(1)
 
-        val person = repository.observePeople().first().single()
+        val person = repository.getAll().single()
         assertThat(person.birthday).isNull()
         assertThat(person.events).hasSize(1)
         assertThat(person.events.single().partnerName).isEqualTo("Ravi")
@@ -307,7 +309,7 @@ class BackupManagerTest {
         val secondRepository = PersonRepository(FakePersonDao())
         BackupManager(secondRepository).import(exported)
 
-        val restored = secondRepository.observePeople().first().single()
+        val restored = secondRepository.getAll().single()
         assertThat(restored.birthday).isNull()
         assertThat(restored.events.single().title).isEqualTo("Wedding anniversary")
         assertThat(restored.events.single().partnerName).isEqualTo("Ravi")
@@ -337,7 +339,7 @@ class BackupManagerTest {
             """.trimIndent(),
         )
 
-        val person = repository.observePeople().first().single()
+        val person = repository.getAll().single()
         assertThat(person.events).isEmpty()
     }
 
@@ -368,7 +370,7 @@ class BackupManagerTest {
         val result = secondManager.import(exported)
 
         assertThat(result.imported).isEqualTo(2)
-        assertThat(secondRepository.observePeople().first().map { it.name })
+        assertThat(secondRepository.getAll().map { it.name })
             .containsExactly("Asha", "Bikash")
     }
 }
@@ -376,6 +378,8 @@ class BackupManagerTest {
 private class FakePersonDao : PersonDao {
     private val people = MutableStateFlow<List<PersonEntity>>(emptyList())
     private var nextId = 1L
+    var insertAllCalls = 0
+        private set
 
     override fun observeAll(): Flow<List<PersonEntity>> =
         people.map { list -> list.filter { it.deletedAtEpochMillis == null } }
@@ -394,10 +398,21 @@ private class FakePersonDao : PersonDao {
     override suspend fun getByIdIncludingDeleted(id: Long): PersonEntity? =
         people.value.firstOrNull { it.id == id }
 
+    override suspend fun getAll(): List<PersonEntity> =
+        people.value.filter { it.deletedAtEpochMillis == null }
+
+    override suspend fun getRemindablePeople(): List<PersonEntity> =
+        people.value.filter { it.deletedAtEpochMillis == null && it.remindMe }
+
     override suspend fun insert(person: PersonEntity): Long {
         val id = nextId++
         people.update { it + person.copy(id = id) }
         return id
+    }
+
+    override suspend fun insertAll(people: List<PersonEntity>): List<Long> {
+        insertAllCalls += 1
+        return people.map { person -> insert(person) }
     }
 
     override suspend fun update(person: PersonEntity) {

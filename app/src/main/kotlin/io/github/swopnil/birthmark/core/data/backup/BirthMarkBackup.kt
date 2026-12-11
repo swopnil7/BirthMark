@@ -11,7 +11,9 @@ import io.github.swopnil.birthmark.core.model.defaultPersonReminders
 import io.github.swopnil.birthmark.core.model.normalizeTags
 import io.github.swopnil.birthmark.core.model.Relationship
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -77,8 +79,8 @@ class BackupManager(
         ignoreUnknownKeys = true
     }
 
-    suspend fun export(): String {
-        val people = repository.observePeople().first()
+    suspend fun export(): String = withContext(Dispatchers.Default) {
+        val people = repository.getAll()
         val document = BackupDocument(
             exportedAt = Instant.now().toString(),
             people = people.map { person ->
@@ -120,16 +122,16 @@ class BackupManager(
                 )
             },
         )
-        return json.encodeToString(BackupDocument.serializer(), document)
+        json.encodeToString(BackupDocument.serializer(), document)
     }
 
-    suspend fun import(raw: String): ImportResult {
+    suspend fun import(raw: String): ImportResult = withContext(Dispatchers.Default) {
         val document = json.decodeFromString(BackupDocument.serializer(), raw)
-        val existingKeys = repository.observePeople().first()
+        val existingKeys = repository.getAll()
             .map { person -> person.identityKey() }
             .toMutableSet()
 
-        var imported = 0
+        val toInsert = mutableListOf<Person>()
         var skipped = 0
 
         document.people.forEach { entry ->
@@ -174,11 +176,11 @@ class BackupManager(
                 return@forEach
             }
 
-            repository.add(person)
-            imported += 1
+            toInsert += person
         }
 
-        return ImportResult(imported = imported, skipped = skipped)
+        repository.addAll(toInsert)
+        ImportResult(imported = toInsert.size, skipped = skipped)
     }
 
     private fun parseReminder(entry: BackupReminder): PersonReminder? {

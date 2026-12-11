@@ -207,17 +207,37 @@ class ContactRepository(
     suspend fun getBirthdayContacts(): List<ContactBirthdayEntry> = withContext(Dispatchers.IO) {
         runCatching {
             val birthdayByContact = mutableMapOf<Long, ContactBirthday>()
+            val contactById = mutableMapOf<Long, ContactSummary>()
             resolver.query(
                 Data.CONTENT_URI,
-                arrayOf(Data.CONTACT_ID, Event.START_DATE),
+                arrayOf(
+                    Data.CONTACT_ID,
+                    Event.START_DATE,
+                    ContactsContract.Contacts.DISPLAY_NAME,
+                    ContactsContract.Contacts.LOOKUP_KEY,
+                ),
                 "${Data.MIMETYPE} = ? AND ${Event.TYPE} = ?",
                 arrayOf(Event.CONTENT_ITEM_TYPE, Event.TYPE_BIRTHDAY.toString()),
                 null,
             )?.use { cursor ->
                 val idIndex = cursor.getColumnIndexOrThrow(Data.CONTACT_ID)
                 val dateIndex = cursor.getColumnIndexOrThrow(Event.START_DATE)
+                val nameIndex = cursor.getColumnIndexOrThrow(
+                    ContactsContract.Contacts.DISPLAY_NAME,
+                )
+                val lookupIndex = cursor.getColumnIndexOrThrow(
+                    ContactsContract.Contacts.LOOKUP_KEY,
+                )
                 while (cursor.moveToNext()) {
                     val contactId = cursor.getLong(idIndex)
+                    val displayName = cursor.getString(nameIndex)?.trim().orEmpty()
+                    if (displayName.isNotEmpty() && contactId !in contactById) {
+                        contactById[contactId] = ContactSummary(
+                            id = contactId,
+                            lookupKey = cursor.getString(lookupIndex),
+                            displayName = displayName,
+                        )
+                    }
                     val birthday = ContactBirthdayParser.parse(cursor.getString(dateIndex))
                     if (birthday != null && contactId !in birthdayByContact) {
                         birthdayByContact[contactId] = birthday
@@ -225,8 +245,7 @@ class ContactRepository(
                 }
             }
             birthdayByContact.mapNotNull { (contactId, birthday) ->
-                val contact = getContactSummary(contactId) ?: return@mapNotNull null
-                if (contact.displayName.isEmpty()) return@mapNotNull null
+                val contact = contactById[contactId] ?: return@mapNotNull null
                 ContactBirthdayEntry(
                     contactId = contact.id,
                     lookupKey = contact.lookupKey,

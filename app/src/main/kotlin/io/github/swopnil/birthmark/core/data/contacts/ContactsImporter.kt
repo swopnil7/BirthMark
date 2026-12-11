@@ -6,7 +6,9 @@ import io.github.swopnil.birthmark.core.data.SettingsRepository
 import io.github.swopnil.birthmark.core.model.Person
 import io.github.swopnil.birthmark.core.model.PersonReminder
 import io.github.swopnil.birthmark.core.model.Relationship
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 data class ContactImportResult(
     val found: Int,
@@ -19,15 +21,15 @@ class ContactsImporter(
     private val people: PersonRepository,
     private val settings: SettingsRepository,
 ) {
-    suspend fun importBirthdays(): ContactImportResult {
+    suspend fun importBirthdays(): ContactImportResult = withContext(Dispatchers.Default) {
         val entries = contacts.getBirthdayContacts()
-        if (entries.isEmpty()) return ContactImportResult(0, 0, 0)
+        if (entries.isEmpty()) return@withContext ContactImportResult(0, 0, 0)
 
-        val userSettings = settings.settings.first()
-        val existing = people.observePeople().first()
+        val userSettings = settings.current()
+        val existing = people.getAll()
         val existingContactIds = existing.mapNotNull { it.contactId }.toMutableSet()
         val existingDates = existing.map { "${it.name.lowercase()}|${it.birthday}" }.toMutableSet()
-        var imported = 0
+        val toInsert = mutableListOf<Person>()
         var skipped = 0
 
         entries.forEach { entry ->
@@ -40,29 +42,31 @@ class ContactsImporter(
                 return@forEach
             }
 
-            people.add(
-                Person(
-                    name = entry.displayName,
-                    birthday = birthday,
-                    yearKnown = entry.birthday.yearKnown,
-                    calendarId = CalendarSystems.gregorian.id,
-                    relationship = Relationship.FAMILY,
-                    remindMe = true,
-                    reminders = listOf(
-                        PersonReminder(
-                            hour = userSettings.defaultReminderTime.hour,
-                            minute = userSettings.defaultReminderTime.minute,
-                        ),
+            toInsert += Person(
+                name = entry.displayName,
+                birthday = birthday,
+                yearKnown = entry.birthday.yearKnown,
+                calendarId = CalendarSystems.gregorian.id,
+                relationship = Relationship.FAMILY,
+                remindMe = true,
+                reminders = listOf(
+                    PersonReminder(
+                        hour = userSettings.defaultReminderTime.hour,
+                        minute = userSettings.defaultReminderTime.minute,
                     ),
-                    contactId = entry.contactId,
-                    contactLookupKey = entry.lookupKey,
                 ),
+                contactId = entry.contactId,
+                contactLookupKey = entry.lookupKey,
             )
             existingContactIds += entry.contactId
             existingDates += key
-            imported += 1
         }
 
-        return ContactImportResult(found = entries.size, imported = imported, skipped = skipped)
+        people.addAll(toInsert)
+        ContactImportResult(
+            found = entries.size,
+            imported = toInsert.size,
+            skipped = skipped,
+        )
     }
 }

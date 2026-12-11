@@ -12,6 +12,7 @@ object ChineseCalendarSystem : CalendarSystem {
     override val id: String = "chinese_lunisolar"
     override val displayName: String = "Chinese lunisolar"
     override val shortLabel: String = "CN"
+    override val supportsLeapMonths: Boolean = true
     override val monthNames: List<String> = listOf(
         "First month",
         "Second month",

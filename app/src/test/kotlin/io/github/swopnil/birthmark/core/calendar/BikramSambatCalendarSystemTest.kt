@@ -49,6 +49,21 @@ class BikramSambatCalendarSystemTest {
     }
 
     @Test
+    fun `array backed lookup handles year boundaries`() {
+        val newYear = calendar.toGregorian(CalendarDate(2080, 1, 1))
+
+        assertThat(calendar.fromGregorian(newYear.minusDays(1)))
+            .isEqualTo(CalendarDate(2079, 12, calendar.daysInMonth(2079, 12)))
+        assertThat(calendar.fromGregorian(calendar.toGregorian(CalendarDate(2100, 12, 1))))
+            .isEqualTo(CalendarDate(2100, 12, 1))
+    }
+
+    @Test
+    fun `does not support leap months`() {
+        assertThat(calendar.supportsLeapMonths).isFalse()
+    }
+
+    @Test
     fun `rejects dates outside the supported range`() {
         assertThrows(CalendarOutOfRangeException::class.java) {
             calendar.toGregorian(CalendarDate(1969, 12, 30))

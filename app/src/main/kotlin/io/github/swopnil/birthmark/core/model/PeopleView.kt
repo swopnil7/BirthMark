@@ -70,14 +70,21 @@ fun List<Person>.applyPeopleViewItems(
     today: LocalDate = LocalDate.now(),
     scope: EventScope = EventScope.ALL_EVENTS,
 ): List<PersonWithNext> = asSequence()
-    .filter { person ->
-        (scope.includesOtherEvents || person.birthday != null) &&
-            (filters.relationship == null || person.relationship == filters.relationship) &&
+    .filter { person -> scope.includesOtherEvents || person.birthday != null }
+    .map { person -> PersonWithNext(person, person.nextOccurrence(today, scope)) }
+    .toList()
+    .applyPeopleViewItems(filters)
+
+fun List<PersonWithNext>.applyPeopleViewItems(
+    filters: PeopleViewFilters,
+): List<PersonWithNext> = asSequence()
+    .filter { item ->
+        val person = item.person
+        (filters.relationship == null || person.relationship == filters.relationship) &&
             (filters.event == null || filters.event.matches(person)) &&
             (filters.tag == null || person.tags.any { it.equals(filters.tag, ignoreCase = true) }) &&
             person.matchesPeopleQuery(filters.query)
     }
-    .map { person -> PersonWithNext(person, person.nextOccurrence(today, scope)) }
     .sortedWith(filters.sort.comparator())
     .toList()
 

@@ -84,6 +84,23 @@ data class EditorEventDraft(
     )
 }
 
+/**
+ * Shared validation for both editor flows. Returns the first human-readable
+ * error, or null when the form can be saved.
+ */
+fun validateEditorForm(
+    calendar: CalendarSystem,
+    date: CalendarDate,
+    type: EventType?,
+    title: String,
+    name: String? = null,
+): String? = when {
+    name != null && name.isBlank() -> EDITOR_NAME_ERROR
+    !calendar.isValid(date) -> EDITOR_DATE_ERROR
+    type == EventType.OTHER && title.isBlank() -> EDITOR_TITLE_ERROR
+    else -> null
+}
+
 fun normalizeReminders(reminders: List<PersonReminder>): List<PersonReminder> =
     reminders
         .filter(PersonReminder::isValid)

@@ -20,6 +20,7 @@ object CalendarSystems {
     val persian: CalendarSystem = PersianCalendarSystem
 
     val all: List<CalendarSystem> = builtIn
+    val allIds: Set<String> = all.mapTo(LinkedHashSet()) { it.id }
     val default: CalendarSystem = gregorian
 
     fun byId(id: String): CalendarSystem? = all.firstOrNull { it.id == id }

@@ -76,17 +76,22 @@ private fun birthdayOrNull(
     }.getOrNull()
 }
 
-private fun decodeEvents(raw: String): List<PersonEvent> =
-    runCatching { eventsJson.decodeFromString<List<PersonEvent>>(raw) }
+private fun decodeEvents(raw: String): List<PersonEvent> {
+    if (raw.isBlank() || raw == "[]") return emptyList()
+    return runCatching { eventsJson.decodeFromString<List<PersonEvent>>(raw) }
         .getOrDefault(emptyList())
+}
 
-private fun decodeTags(raw: String): List<String> =
-    runCatching { eventsJson.decodeFromString<List<String>>(raw) }
+private fun decodeTags(raw: String): List<String> {
+    if (raw.isBlank() || raw == "[]") return emptyList()
+    return runCatching { eventsJson.decodeFromString<List<String>>(raw) }
         .map(::normalizeTags)
         .getOrDefault(emptyList())
+}
 
-private fun decodeReminders(raw: String): List<PersonReminder> =
-    runCatching { eventsJson.decodeFromString<List<PersonReminder>>(raw) }
+private fun decodeReminders(raw: String): List<PersonReminder> {
+    if (raw.isBlank() || raw == "[]") return emptyList()
+    return runCatching { eventsJson.decodeFromString<List<PersonReminder>>(raw) }
         .map { reminders ->
             reminders
                 .filter(PersonReminder::isValid)
@@ -96,3 +101,4 @@ private fun decodeReminders(raw: String): List<PersonReminder> =
                 .sortedWith(compareBy({ it.daysBefore }, { it.hour }, { it.minute }))
         }
         .getOrDefault(defaultPersonReminders())
+}

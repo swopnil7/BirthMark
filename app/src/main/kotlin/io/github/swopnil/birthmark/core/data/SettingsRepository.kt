@@ -1,8 +1,10 @@
 package io.github.swopnil.birthmark.core.data
 
+import androidx.compose.runtime.Immutable
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -15,11 +17,18 @@ import io.github.swopnil.birthmark.core.model.EventScope
 import io.github.swopnil.birthmark.core.model.SavedPeopleView
 import java.io.IOException
 import java.time.LocalTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.serialization.json.Json
 
+@Immutable
 data class UserSettings(
     val dynamicColor: Boolean = true,
     val colorSchemeId: String = DEFAULT_COLOR_SCHEME_ID,
@@ -30,7 +39,7 @@ data class UserSettings(
     val defaultReminderTime: LocalTime = LocalTime.of(9, 0),
     val quietHoursEnabled: Boolean = false,
     val defaultCalendarId: String = CalendarSystems.gregorian.id,
-    val activeCalendarIds: Set<String> = CalendarSystems.all.map { it.id }.toSet(),
+    val activeCalendarIds: Set<String> = CalendarSystems.allIds,
     val dateFormatStyle: DateFormatStyle = DateFormatStyle.DayMonthYear,
     val eventScope: EventScope = EventScope.BIRTHDAYS_ONLY,
     val ignoredUpdateVersion: String? = null,
@@ -47,8 +56,9 @@ private val savedViewsJson = Json {
 
 class SettingsRepository(
     private val context: Context,
+    appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
-    val settings: Flow<UserSettings> = context.settingsDataStore.data
+    private val preferences = context.settingsDataStore.data
         .catch { error ->
             if (error is IOException) {
                 emit(emptyPreferences())
@@ -56,36 +66,43 @@ class SettingsRepository(
                 throw error
             }
         }
-        .map { preferences ->
-            UserSettings(
-                dynamicColor = preferences[Keys.DYNAMIC_COLOR] ?: true,
-                colorSchemeId = preferences[Keys.COLOR_SCHEME_ID]
-                    ?.takeIf { it.isNotBlank() }
-                    ?: DEFAULT_COLOR_SCHEME_ID,
-                appearanceMode = AppearanceMode.fromId(preferences[Keys.APPEARANCE_MODE]),
-                expressiveMotion = preferences[Keys.EXPRESSIVE_MOTION] ?: true,
-                highRefreshRate = preferences[Keys.HIGH_REFRESH_RATE] ?: true,
-                useSystemFont = preferences[Keys.USE_SYSTEM_FONT] ?: false,
-                defaultReminderTime = preferences[Keys.DEFAULT_REMINDER_TIME]
-                    ?.let { value -> runCatching { LocalTime.parse(value) }.getOrNull() }
-                    ?: LocalTime.of(9, 0),
-                quietHoursEnabled = preferences[Keys.QUIET_HOURS] ?: false,
-                defaultCalendarId = preferences[Keys.DEFAULT_CALENDAR_ID]
-                    ?.takeIf { CalendarSystems.byId(it) != null }
-                    ?: CalendarSystems.default.id,
-                activeCalendarIds = preferences[Keys.ACTIVE_CALENDAR_IDS]
-                    ?.mapNotNull { CalendarSystems.byId(it)?.id }
-                    ?.toSet()
-                    ?.takeIf { it.isNotEmpty() }
-                    ?: CalendarSystems.all.map { it.id }.toSet(),
-                dateFormatStyle = DateFormatStyle.fromId(preferences[Keys.DATE_FORMAT_STYLE]),
-                eventScope = EventScope.fromStorage(preferences[Keys.EVENT_SCOPE]),
-                ignoredUpdateVersion = preferences[Keys.IGNORED_UPDATE_VERSION]
-                    ?.takeIf { it.isNotBlank() },
-                savedPeopleViews = decodeSavedViews(preferences[Keys.SAVED_PEOPLE_VIEWS]),
-                onboardingCompleted = preferences[Keys.ONBOARDING_COMPLETED] ?: false,
-            )
-        }
+
+    val settings: Flow<UserSettings> = preferences
+        .map(::toUserSettings)
+        .shareIn(appScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    /** One-shot read for callers that need the latest committed state. */
+    suspend fun current(): UserSettings = toUserSettings(preferences.first())
+
+    private fun toUserSettings(preferences: Preferences): UserSettings =
+        UserSettings(
+            dynamicColor = preferences[Keys.DYNAMIC_COLOR] ?: true,
+            colorSchemeId = preferences[Keys.COLOR_SCHEME_ID]
+                ?.takeIf { it.isNotBlank() }
+                ?: DEFAULT_COLOR_SCHEME_ID,
+            appearanceMode = AppearanceMode.fromId(preferences[Keys.APPEARANCE_MODE]),
+            expressiveMotion = preferences[Keys.EXPRESSIVE_MOTION] ?: true,
+            highRefreshRate = preferences[Keys.HIGH_REFRESH_RATE] ?: true,
+            useSystemFont = preferences[Keys.USE_SYSTEM_FONT] ?: false,
+            defaultReminderTime = preferences[Keys.DEFAULT_REMINDER_TIME]
+                ?.let { value -> runCatching { LocalTime.parse(value) }.getOrNull() }
+                ?: LocalTime.of(9, 0),
+            quietHoursEnabled = preferences[Keys.QUIET_HOURS] ?: false,
+            defaultCalendarId = preferences[Keys.DEFAULT_CALENDAR_ID]
+                ?.takeIf { CalendarSystems.byId(it) != null }
+                ?: CalendarSystems.default.id,
+            activeCalendarIds = preferences[Keys.ACTIVE_CALENDAR_IDS]
+                ?.mapNotNull { CalendarSystems.byId(it)?.id }
+                ?.toSet()
+                ?.takeIf { it.isNotEmpty() }
+                ?: CalendarSystems.allIds,
+            dateFormatStyle = DateFormatStyle.fromId(preferences[Keys.DATE_FORMAT_STYLE]),
+            eventScope = EventScope.fromStorage(preferences[Keys.EVENT_SCOPE]),
+            ignoredUpdateVersion = preferences[Keys.IGNORED_UPDATE_VERSION]
+                ?.takeIf { it.isNotBlank() },
+            savedPeopleViews = decodeSavedViews(preferences[Keys.SAVED_PEOPLE_VIEWS]),
+            onboardingCompleted = preferences[Keys.ONBOARDING_COMPLETED] ?: false,
+        )
 
     suspend fun setDynamicColor(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
@@ -201,11 +218,11 @@ class SettingsRepository(
     }
 }
 
-private fun decodeSavedViews(raw: String?): List<SavedPeopleView> =
-    raw?.let {
-        runCatching { savedViewsJson.decodeFromString<List<SavedPeopleView>>(it) }
-            .getOrDefault(emptyList())
-    } ?: emptyList()
+private fun decodeSavedViews(raw: String?): List<SavedPeopleView> {
+    if (raw.isNullOrBlank() || raw == "[]") return emptyList()
+    return runCatching { savedViewsJson.decodeFromString<List<SavedPeopleView>>(raw) }
+        .getOrDefault(emptyList())
+}
 
 private fun encodeSavedViews(views: List<SavedPeopleView>): String =
     savedViewsJson.encodeToString(views)

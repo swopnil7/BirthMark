@@ -1,5 +1,6 @@
 package io.github.swopnil.birthmark.feature.addedit
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.swopnil.birthmark.core.calendar.CalendarDate
@@ -16,29 +17,27 @@ import io.github.swopnil.birthmark.core.model.PersonReminder
 import io.github.swopnil.birthmark.core.model.defaultPersonReminders
 import io.github.swopnil.birthmark.core.model.Relationship
 import io.github.swopnil.birthmark.core.model.tagsFromInput
-import io.github.swopnil.birthmark.feature.editor.EDITOR_DATE_ERROR
-import io.github.swopnil.birthmark.feature.editor.EDITOR_NAME_ERROR
 import io.github.swopnil.birthmark.feature.editor.EDITOR_SAVE_ERROR
-import io.github.swopnil.birthmark.feature.editor.EDITOR_TITLE_ERROR
 import io.github.swopnil.birthmark.feature.editor.EditorDate
 import io.github.swopnil.birthmark.feature.editor.EditorEventDraft
 import io.github.swopnil.birthmark.feature.editor.EditorFormState
 import io.github.swopnil.birthmark.feature.editor.normalizeReminders
+import io.github.swopnil.birthmark.feature.editor.validateEditorForm
 import java.time.LocalTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Immutable
 data class AddEventUiState(
     val personId: Long? = null,
     val name: String = "",
     val notes: String = "",
     override val calendarId: String = CalendarSystems.gregorian.id,
-    override val activeCalendarIds: Set<String> = CalendarSystems.all.map { it.id }.toSet(),
+    override val activeCalendarIds: Set<String> = CalendarSystems.allIds,
     val birthday: CalendarDate = CalendarSystems.gregorian.today(),
     override val yearKnown: Boolean = false,
     val primaryType: EventType? = null,
@@ -82,7 +81,7 @@ class AddEventViewModel(
 
     init {
         viewModelScope.launch {
-            val settings = settingsRepository.settings.first()
+            val settings = settingsRepository.current()
             val calendar = CalendarSystems.byId(settings.defaultCalendarId)
                 ?: CalendarSystems.default
             val defaultReminders = listOf(
@@ -319,16 +318,15 @@ class AddEventViewModel(
         if (state.isSaving) return
 
         val name = state.name.trim()
-        if (name.isEmpty()) {
-            _uiState.update { it.copy(error = EDITOR_NAME_ERROR) }
-            return
-        }
-        if (!state.selectedCalendar.isValid(state.birthday)) {
-            _uiState.update { it.copy(error = EDITOR_DATE_ERROR) }
-            return
-        }
-        if (state.primaryType == EventType.OTHER && state.primaryTitle.isBlank()) {
-            _uiState.update { it.copy(error = EDITOR_TITLE_ERROR) }
+        val validationError = validateEditorForm(
+            calendar = state.selectedCalendar,
+            date = state.birthday,
+            type = state.primaryType,
+            title = state.primaryTitle,
+            name = name,
+        )
+        if (validationError != null) {
+            _uiState.update { it.copy(error = validationError) }
             return
         }
 

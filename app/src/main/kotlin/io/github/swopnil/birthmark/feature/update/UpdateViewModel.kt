@@ -1,5 +1,6 @@
 package io.github.swopnil.birthmark.feature.update
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.swopnil.birthmark.core.data.SettingsRepository
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Immutable
 data class UpdateUiState(
     val visible: Boolean = false,
     val checking: Boolean = false,

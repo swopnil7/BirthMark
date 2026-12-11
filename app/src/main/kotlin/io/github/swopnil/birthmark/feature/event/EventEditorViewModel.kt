@@ -1,5 +1,6 @@
 package io.github.swopnil.birthmark.feature.event
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.swopnil.birthmark.core.calendar.CalendarDate
@@ -11,18 +12,17 @@ import io.github.swopnil.birthmark.core.data.UndoDeleteItem
 import io.github.swopnil.birthmark.core.data.UndoDeleteStore
 import io.github.swopnil.birthmark.core.model.EventScope
 import io.github.swopnil.birthmark.core.model.EventType
-import io.github.swopnil.birthmark.feature.editor.EDITOR_DATE_ERROR
 import io.github.swopnil.birthmark.feature.editor.EDITOR_SAVE_ERROR
-import io.github.swopnil.birthmark.feature.editor.EDITOR_TITLE_ERROR
 import io.github.swopnil.birthmark.feature.editor.EditorDate
 import io.github.swopnil.birthmark.feature.editor.EditorEventDraft
 import io.github.swopnil.birthmark.feature.editor.EditorFormState
+import io.github.swopnil.birthmark.feature.editor.validateEditorForm
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Immutable
 data class EventEditorUiState(
     val loading: Boolean = true,
     val personId: Long = 0L,
@@ -34,7 +34,7 @@ data class EventEditorUiState(
     val partnerName: String = "",
     override val date: CalendarDate = CalendarSystems.gregorian.today(),
     override val calendarId: String = CalendarSystems.gregorian.id,
-    override val activeCalendarIds: Set<String> = CalendarSystems.all.map { it.id }.toSet(),
+    override val activeCalendarIds: Set<String> = CalendarSystems.allIds,
     override val yearKnown: Boolean = true,
     override val remindMe: Boolean = true,
     override val isSaving: Boolean = false,
@@ -59,7 +59,7 @@ class EventEditorViewModel(
         if (loaded) return
         loaded = true
         viewModelScope.launch {
-            val settings = settingsRepository.settings.first()
+            val settings = settingsRepository.current()
             val person = repository.getPerson(personId)
             if (person == null) {
                 _uiState.update {
@@ -130,12 +130,14 @@ class EventEditorViewModel(
         val state = _uiState.value
         if (state.isSaving) return
         if (state.personId == 0L) return
-        if (!state.selectedCalendar.isValid(state.date)) {
-            _uiState.update { it.copy(error = EDITOR_DATE_ERROR) }
-            return
-        }
-        if (state.type == EventType.OTHER && state.title.isBlank()) {
-            _uiState.update { it.copy(error = EDITOR_TITLE_ERROR) }
+        val validationError = validateEditorForm(
+            calendar = state.selectedCalendar,
+            date = state.date,
+            type = state.type,
+            title = state.title,
+        )
+        if (validationError != null) {
+            _uiState.update { it.copy(error = validationError) }
             return
         }
 

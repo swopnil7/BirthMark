@@ -2,6 +2,7 @@ package io.github.swopnil.birthmark.core.data
 
 import com.google.common.truth.Truth.assertThat
 import io.github.swopnil.birthmark.core.calendar.CalendarDate
+import io.github.swopnil.birthmark.core.data.local.PersonEntity
 import io.github.swopnil.birthmark.core.model.EventType
 import io.github.swopnil.birthmark.core.model.Person
 import io.github.swopnil.birthmark.core.model.PersonEvent
@@ -113,5 +114,29 @@ class PersonMapperTest {
 
         assertThat(restored.contactId).isEqualTo(42L)
         assertThat(restored.contactLookupKey).isEqualTo("lookup-42")
+    }
+
+    @Test
+    fun `empty and blank json columns map to empty lists`() {
+        val entity = PersonEntity(
+            name = "Asha",
+            birthdayYear = null,
+            birthdayMonth = null,
+            birthdayDay = null,
+            calendarId = "gregorian",
+            relationship = "FAMILY",
+            tagsJson = "",
+            notes = "",
+            remindMe = true,
+            additionalEventsJson = "[]",
+            remindersJson = "   ",
+            createdAtEpochMillis = 0L,
+        )
+
+        val person = entity.toDomain()
+
+        assertThat(person.tags).isEmpty()
+        assertThat(person.events).isEmpty()
+        assertThat(person.reminders).isEmpty()
     }
 }

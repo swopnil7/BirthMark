@@ -42,9 +42,9 @@ class BirthMarkTileService : TileService(), KoinComponent {
     private fun refreshTile() {
         scope.launch {
             val today = LocalDate.now()
-            val eventScope = settingsRepository.settings.first().eventScope
+            val eventScope = settingsRepository.current().eventScope
             val upcoming = runCatching {
-                repository.observePeople().first()
+                repository.getAll()
                     .filter { eventScope.includesOtherEvents || it.birthday != null }
                     .flatMap { person ->
                         runCatching {

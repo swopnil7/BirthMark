@@ -21,6 +21,14 @@ interface PersonDao {
     @Query("SELECT * FROM people WHERE id = :id AND deletedAtEpochMillis IS NULL")
     fun observeById(id: Long): Flow<PersonEntity?>
 
+    @Query("SELECT * FROM people WHERE deletedAtEpochMillis IS NULL ORDER BY name COLLATE NOCASE ASC")
+    suspend fun getAll(): List<PersonEntity>
+
+    @Query(
+        "SELECT * FROM people WHERE deletedAtEpochMillis IS NULL AND remindMe = 1",
+    )
+    suspend fun getRemindablePeople(): List<PersonEntity>
+
     @Query("SELECT * FROM people WHERE id = :id AND deletedAtEpochMillis IS NULL")
     suspend fun getById(id: Long): PersonEntity?
 
@@ -29,6 +37,9 @@ interface PersonDao {
 
     @Insert
     suspend fun insert(person: PersonEntity): Long
+
+    @Insert
+    suspend fun insertAll(people: List<PersonEntity>): List<Long>
 
     @Update
     suspend fun update(person: PersonEntity)

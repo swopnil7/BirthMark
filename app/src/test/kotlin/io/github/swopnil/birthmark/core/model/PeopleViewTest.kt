@@ -139,6 +139,48 @@ class PeopleViewTest {
         ).containsExactly(sooner, noDates, later).inOrder()
     }
 
+    @Test
+    fun `two stage filtering matches the single pass pipeline`() {
+        val people = listOf(
+            person("Asha", birthday = CalendarDate(1990, 11, 26), tags = listOf("school")),
+            person("Bikash", tags = listOf("office")),
+            person(
+                name = "Clyde",
+                events = listOf(
+                    PersonEvent(
+                        type = EventType.ANNIVERSARY,
+                        title = "Wedding anniversary",
+                        date = CalendarDate(2010, 11, 20),
+                        calendarId = "gregorian",
+                    ),
+                ),
+            ),
+        )
+        val filters = PeopleViewFilters(
+            query = "a",
+            tag = "school",
+            sort = PeopleSort.NAME,
+        )
+        val scope = EventScope.ALL_EVENTS
+
+        val expected = people.applyPeopleViewItems(filters, today, scope)
+        val staged = people
+            .map { PersonWithNext(it, it.nextOccurrence(today, scope)) }
+            .applyPeopleViewItems(filters)
+
+        assertThat(staged).isEqualTo(expected)
+    }
+
+    @Test
+    fun `two stage filtering keeps the precomputed occurrences`() {
+        val asha = person("Asha", birthday = CalendarDate(1990, 11, 26))
+        val items = listOf(PersonWithNext(asha, asha.nextOccurrence(today)))
+
+        val filtered = items.applyPeopleViewItems(PeopleViewFilters(query = "asha"))
+
+        assertThat(filtered).containsExactly(items.single())
+    }
+
     private fun person(
         name: String,
         birthday: CalendarDate? = null,

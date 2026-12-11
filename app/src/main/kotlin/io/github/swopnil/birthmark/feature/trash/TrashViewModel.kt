@@ -1,5 +1,6 @@
 package io.github.swopnil.birthmark.feature.trash
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.swopnil.birthmark.core.data.PersonRepository
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class TrashUiState(
     val loading: Boolean = true,
     val people: List<Person> = emptyList(),
