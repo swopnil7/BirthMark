@@ -54,6 +54,9 @@ jobs:
         run: |
           set -euo pipefail
           export VERSION_NAME="${VERSION_NAME#v}"
+          # Offset above manually assigned version codes so workflow builds
+          # are never treated as downgrades by the in-app updater.
+          export VERSION_CODE=$((VERSION_CODE + 100))
           ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
 
       - name: Prepare release artifacts
