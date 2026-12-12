@@ -4,6 +4,17 @@ All notable changes to BirthMark are documented here, newest first.
 This file is maintained alongside the GitHub release notes; the in-app
 updater checks GitHub releases, and each release's notes link back here.
 
+## [0.3.0-alpha] - 2026-12-12
+
+### Added
+
+- Favorites: star people from their profile, with a Favorites section
+  on Today and a Favorites-only filter in People.
+- Transparent home-screen widgets setting (Settings → Appearance).
+- Auto-backup: daily JSON backup to a folder you pick
+  (Settings → Data → Auto-backup), with the last-run time shown.
+- Calendar export (.ics) and import (.ics / .csv) in Settings → Data.
+
 ## [0.2.1-alpha] - 2026-12-12
 
 ### Fixed
@@ -33,6 +44,7 @@ updater checks GitHub releases, and each release's notes link back here.
 
 - Initial alpha release.
 
+[0.3.0-alpha]: https://github.com/swopnil7/BirthMark/compare/v0.2.1-alpha...v0.3.0-alpha
 [0.2.1-alpha]: https://github.com/swopnil7/BirthMark/compare/v0.2.0-alpha...v0.2.1-alpha
 [0.2.0-alpha]: https://github.com/swopnil7/BirthMark/compare/v0.1.0-alpha...v0.2.0-alpha
 [0.1.0-alpha]: https://github.com/swopnil7/BirthMark/releases/tag/v0.1.0-alpha

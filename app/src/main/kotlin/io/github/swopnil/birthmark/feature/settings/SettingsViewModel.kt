@@ -1,13 +1,17 @@
 package io.github.swopnil.birthmark.feature.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.swopnil.birthmark.core.data.SettingsRepository
 import io.github.swopnil.birthmark.core.data.UserSettings
+import io.github.swopnil.birthmark.core.data.backup.AutoBackupScheduler
 import io.github.swopnil.birthmark.core.data.backup.BackupManager
 import io.github.swopnil.birthmark.core.data.backup.ImportResult
 import io.github.swopnil.birthmark.core.data.contacts.ContactImportResult
 import io.github.swopnil.birthmark.core.data.contacts.ContactsImporter
+import io.github.swopnil.birthmark.core.data.interop.CalendarImportResult
+import io.github.swopnil.birthmark.core.data.interop.CalendarImporter
 import io.github.swopnil.birthmark.core.model.AppearanceMode
 import io.github.swopnil.birthmark.core.model.DateFormatStyle
 import io.github.swopnil.birthmark.core.model.EventScope
@@ -17,9 +21,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(
+    private val context: Context,
     private val repository: SettingsRepository,
     private val backupManager: BackupManager,
     private val contactsImporter: ContactsImporter,
+    private val calendarImporter: CalendarImporter,
 ) : ViewModel() {
     val settings = repository.settings
         .stateIn(
@@ -50,6 +56,10 @@ class SettingsViewModel(
 
     fun setUseSystemFont(enabled: Boolean) {
         viewModelScope.launch { repository.setUseSystemFont(enabled) }
+    }
+
+    fun setWidgetTransparent(enabled: Boolean) {
+        viewModelScope.launch { repository.setWidgetTransparent(enabled) }
     }
 
     fun setDefaultReminderTime(time: LocalTime) {
@@ -95,6 +105,33 @@ class SettingsViewModel(
     fun importContacts(onResult: (Result<ContactImportResult>) -> Unit) {
         viewModelScope.launch {
             onResult(runCatching { contactsImporter.importBirthdays() })
+        }
+    }
+
+    fun setAutoBackupFolder(folderUri: String) {
+        viewModelScope.launch {
+            repository.setAutoBackup(enabled = true, folderUri = folderUri)
+            AutoBackupScheduler.sync(context, enabled = true, folderUri = folderUri)
+        }
+    }
+
+    fun setAutoBackupEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            val uri = repository.current().autoBackupFolderUri
+            repository.setAutoBackup(enabled = enabled, folderUri = uri)
+            AutoBackupScheduler.sync(context, enabled = enabled, folderUri = uri)
+        }
+    }
+
+    fun exportIcs(onReady: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            onReady(runCatching { calendarImporter.exportIcs() })
+        }
+    }
+
+    fun importCalendar(raw: String, onResult: (Result<CalendarImportResult>) -> Unit) {
+        viewModelScope.launch {
+            onResult(runCatching { calendarImporter.importCalendar(raw) })
         }
     }
 }

@@ -1,7 +1,9 @@
 package io.github.swopnil.birthmark.feature.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,6 +76,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.swopnil.birthmark.BuildConfig
 import io.github.swopnil.birthmark.core.calendar.CalendarSystems
@@ -94,8 +97,12 @@ import io.github.swopnil.birthmark.ui.components.SettingsSingleShape
 import io.github.swopnil.birthmark.ui.components.SettingsTopShape
 import io.github.swopnil.birthmark.ui.theme.colorSchemePreset
 import io.github.swopnil.birthmark.ui.format.reminderTimeLabel
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -247,6 +254,91 @@ fun SettingsScreen(
         }
     }
 
+    val exportIcsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/calendar"),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportIcs { result ->
+                result.onSuccess { content ->
+                    scope.launch {
+                        val message = withContext(Dispatchers.IO) {
+                            runCatching {
+                                context.contentResolver.openOutputStream(uri)?.use { stream ->
+                                    stream.write(content.toByteArray())
+                                } ?: error("Could not open the selected file")
+                            }.fold(
+                                onSuccess = { "Calendar saved" },
+                                onFailure = { "Could not save the calendar" },
+                            )
+                        }
+                        snackbarHostState.showSnackbar(
+                            message = message,
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }.onFailure {
+                    showMessage("Could not create the calendar")
+                }
+            }
+        }
+    }
+
+    val importCalendarLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val raw = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)
+                            ?.bufferedReader()
+                            ?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (raw == null) {
+                    snackbarHostState.showSnackbar(
+                        message = "Could not read that file",
+                        duration = SnackbarDuration.Short,
+                    )
+                    return@launch
+                }
+                viewModel.importCalendar(raw) { result ->
+                    result.onSuccess { imported ->
+                        val message = when {
+                            imported.found == 0 -> "No birthdays found in that file"
+                            imported.imported == 0 && imported.skipped > 0 ->
+                                "No new people found"
+
+                            imported.skipped > 0 ->
+                                "Imported ${imported.imported}, skipped ${imported.skipped}"
+
+                            else -> "Imported ${imported.imported} people"
+                        }
+                        showMessage(message)
+                    }.onFailure {
+                        showMessage("Could not import that file")
+                    }
+                }
+            }
+        }
+    }
+
+    val autoBackupTreeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            viewModel.setAutoBackupFolder(uri.toString())
+            showMessage("Auto-backup on")
+        }
+    }
+
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     Column(
@@ -274,6 +366,7 @@ fun SettingsScreen(
             onExpressiveMotionChange = viewModel::setExpressiveMotion,
             onHighRefreshRateChange = viewModel::setHighRefreshRate,
             onUseSystemFontChange = viewModel::setUseSystemFont,
+            onWidgetTransparentChange = viewModel::setWidgetTransparent,
         )
 
         CalendarSettingsSection(
@@ -320,6 +413,33 @@ fun SettingsScreen(
             },
             onImportContacts = ::requestContactImport,
             onOpenTrash = onOpenTrash,
+            onExportIcs = {
+                exportIcsLauncher.launch("birthmark-calendar-${LocalDate.now()}.ics")
+            },
+            onImportCalendar = {
+                importCalendarLauncher.launch(
+                    arrayOf("text/calendar", "text/csv", "text/plain", "*/*"),
+                )
+            },
+            autoBackupFolderName = settings.autoBackupFolderUri?.let { text ->
+                runCatching {
+                    DocumentFile.fromTreeUri(context, Uri.parse(text))?.name
+                }.getOrNull()
+            },
+            autoBackupEnabled = settings.autoBackupEnabled,
+            autoBackupLastRunLabel = settings.autoBackupLastRunMillis?.let { millis ->
+                DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
+                    .withLocale(locale)
+                    .format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+            },
+            onChooseAutoBackupFolder = { autoBackupTreeLauncher.launch(null) },
+            onAutoBackupEnabledChange = { enabled ->
+                if (enabled && settings.autoBackupFolderUri.isNullOrBlank()) {
+                    autoBackupTreeLauncher.launch(null)
+                } else {
+                    viewModel.setAutoBackupEnabled(enabled)
+                }
+            },
         )
 
         AboutSettingsSection(

@@ -3,6 +3,7 @@ package io.github.swopnil.birthmark.widget
 import android.content.Context
 import android.os.Build
 import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.glance.color.ColorProviders
@@ -27,10 +28,16 @@ internal fun widgetColorProviders(
     val darkScheme = schemeFor(context, settings, dark = true)
     return when (settings.appearanceMode) {
         AppearanceMode.System ->
-            material3ColorProviders(lightScheme.forWidget(), darkScheme.forWidget())
+            material3ColorProviders(
+                lightScheme.forWidget(settings.widgetTransparent),
+                darkScheme.forWidget(settings.widgetTransparent),
+            )
 
-        AppearanceMode.Light -> material3ColorProviders(lightScheme.forWidget())
-        AppearanceMode.Dark -> material3ColorProviders(darkScheme.forWidget())
+        AppearanceMode.Light ->
+            material3ColorProviders(lightScheme.forWidget(settings.widgetTransparent))
+
+        AppearanceMode.Dark ->
+            material3ColorProviders(darkScheme.forWidget(settings.widgetTransparent))
     }
 }
 
@@ -47,7 +54,10 @@ private fun schemeFor(
     }
 }
 
-private fun ColorScheme.forWidget(): ColorScheme = copy(
-    background = surfaceContainerHigh,
-    surface = surfaceContainerHigh,
-)
+private fun ColorScheme.forWidget(transparent: Boolean): ColorScheme {
+    val container = if (transparent) Color.Transparent else surfaceContainerHigh
+    return copy(
+        background = container,
+        surface = container,
+    )
+}

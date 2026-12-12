@@ -7,6 +7,7 @@ import io.github.swopnil.birthmark.core.data.UndoDeleteStore
 import io.github.swopnil.birthmark.core.data.contacts.ContactRepository
 import io.github.swopnil.birthmark.core.data.contacts.ContactsImporter
 import io.github.swopnil.birthmark.core.data.backup.BackupManager
+import io.github.swopnil.birthmark.core.data.interop.CalendarImporter
 import io.github.swopnil.birthmark.core.data.local.BirthMarkDatabase
 import io.github.swopnil.birthmark.core.reminder.ReminderScheduler
 import io.github.swopnil.birthmark.core.update.AppUpdater
@@ -53,6 +54,7 @@ val appModule = module {
     single { ContactRepository(androidContext()) }
     single { ContactsImporter(get(), get(), get()) }
     single { BackupManager(get()) }
+    single { CalendarImporter(get(), get()) }
     single { ReminderScheduler(androidContext()) }
     single { AppUpdater(androidContext()) }
     single { WidgetUpdateObserver(androidContext(), get(), get(), get()) }
@@ -61,7 +63,7 @@ val appModule = module {
     viewModel { TodayViewModel(get(), get()) }
     viewModel { PeopleViewModel(get(), get()) }
     viewModel { CalendarViewModel(get(), get()) }
-    viewModel { SettingsViewModel(get(), get(), get()) }
+    viewModel { SettingsViewModel(androidContext(), get(), get(), get(), get()) }
     viewModel { PersonDetailViewModel(get(), get(), get(), get()) }
     viewModel { AddEventViewModel(get(), get(), get()) }
     viewModel { EventEditorViewModel(get(), get(), get()) }

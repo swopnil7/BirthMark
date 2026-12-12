@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -20,8 +21,10 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
@@ -57,6 +60,7 @@ internal fun AppearanceSettingsSection(
     onExpressiveMotionChange: (Boolean) -> Unit,
     onHighRefreshRateChange: (Boolean) -> Unit,
     onUseSystemFontChange: (Boolean) -> Unit,
+    onWidgetTransparentChange: (Boolean) -> Unit,
 ) {
     SectionLabel("Appearance")
     SettingsCard {
@@ -126,13 +130,26 @@ internal fun AppearanceSettingsSection(
         SettingRow(
             icon = Icons.Rounded.TextFields,
             title = "System font",
-            shape = SettingsBottomShape,
+            shape = SettingsMiddleShape,
             subtitle = "Use your device font instead of Google Sans",
             tone = SettingTone.Secondary,
             trailing = {
                 Switch(
                     checked = settings.useSystemFont,
                     onCheckedChange = onUseSystemFontChange,
+                )
+            },
+        )
+        SettingRow(
+            icon = Icons.Rounded.Opacity,
+            title = "Transparent widgets",
+            shape = SettingsBottomShape,
+            subtitle = "Remove the home-screen widget background",
+            tone = SettingTone.Tertiary,
+            trailing = {
+                Switch(
+                    checked = settings.widgetTransparent,
+                    onCheckedChange = onWidgetTransparentChange,
                 )
             },
         )
@@ -285,6 +302,13 @@ internal fun DataSettingsSection(
     onImport: () -> Unit,
     onImportContacts: () -> Unit,
     onOpenTrash: () -> Unit,
+    onExportIcs: () -> Unit,
+    onImportCalendar: () -> Unit,
+    autoBackupFolderName: String?,
+    autoBackupEnabled: Boolean,
+    autoBackupLastRunLabel: String?,
+    onChooseAutoBackupFolder: () -> Unit,
+    onAutoBackupEnabledChange: (Boolean) -> Unit,
 ) {
     SectionLabel("Data")
     SettingsCard {
@@ -304,12 +328,42 @@ internal fun DataSettingsSection(
             },
         )
         SettingRow(
+            icon = Icons.Rounded.CalendarMonth,
+            title = "Export calendar (.ics)",
+            shape = SettingsMiddleShape,
+            subtitle = "Save all events for Google or Apple Calendar",
+            tone = SettingTone.Secondary,
+            onClick = onExportIcs,
+            trailing = {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
+        SettingRow(
             icon = Icons.Rounded.FileUpload,
             title = "Import data",
             shape = SettingsMiddleShape,
             subtitle = "Restore from a backup",
             tone = SettingTone.Secondary,
             onClick = onImport,
+            trailing = {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
+        SettingRow(
+            icon = Icons.Rounded.CalendarMonth,
+            title = "Import calendar or CSV",
+            shape = SettingsMiddleShape,
+            subtitle = "Add birthdays from an .ics or .csv file",
+            tone = SettingTone.Primary,
+            onClick = onImportCalendar,
             trailing = {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
@@ -336,7 +390,7 @@ internal fun DataSettingsSection(
         SettingRow(
             icon = Icons.Rounded.DeleteOutline,
             title = "Recently deleted",
-            shape = SettingsBottomShape,
+            shape = SettingsMiddleShape,
             subtitle = "Restore people you removed",
             tone = SettingTone.Secondary,
             onClick = onOpenTrash,
@@ -345,6 +399,41 @@ internal fun DataSettingsSection(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
+        SettingRow(
+            icon = Icons.Rounded.FolderOpen,
+            title = "Auto-backup folder",
+            shape = SettingsMiddleShape,
+            subtitle = autoBackupFolderName ?: "Choose a folder",
+            tone = SettingTone.Primary,
+            onClick = onChooseAutoBackupFolder,
+            trailing = {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
+        SettingRow(
+            icon = Icons.Rounded.Backup,
+            title = "Auto-backup",
+            shape = SettingsBottomShape,
+            subtitle = when {
+                autoBackupFolderName == null -> "Pick a folder first"
+                autoBackupEnabled && autoBackupLastRunLabel != null ->
+                    "Daily · last backup $autoBackupLastRunLabel"
+
+                autoBackupEnabled -> "Backing up daily as JSON"
+                else -> "Back up as JSON every day"
+            },
+            tone = SettingTone.Secondary,
+            trailing = {
+                Switch(
+                    checked = autoBackupEnabled,
+                    onCheckedChange = onAutoBackupEnabledChange,
                 )
             },
         )
