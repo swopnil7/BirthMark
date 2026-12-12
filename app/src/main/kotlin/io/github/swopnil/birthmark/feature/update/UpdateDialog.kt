@@ -147,39 +147,61 @@ fun UpdateDialog(
             }
         },
         confirmButton = {
-            when {
-                state.checking || downloading -> Unit
-                state.error != null -> {
-                    TextButton(onClick = if (update != null && !ready) onDownload else onCheckAgain) {
-                        Text("Try again")
+            val label = updateDialogButtonLabels(state).confirmLabel
+            if (label != null) {
+                val action: () -> Unit = when {
+                    state.error != null -> {
+                        if (update != null && !ready) onDownload else onCheckAgain
                     }
-                }
 
-                ready -> {
-                    TextButton(onClick = onInstall) {
-                        Text(if (state.installBlocked) "Allow installs" else "Install update")
-                    }
+                    ready -> onInstall
+                    update != null -> onDownload
+                    else -> onDismiss
                 }
-
-                update != null -> {
-                    TextButton(onClick = onDownload) {
-                        Text("Update now")
-                    }
-                }
-
-                else -> {
-                    TextButton(onClick = onDismiss) {
-                        Text("Close")
-                    }
+                TextButton(onClick = action) {
+                    Text(label)
                 }
             }
         },
         dismissButton = {
-            if (!downloading && !state.checking) {
+            val label = updateDialogButtonLabels(state).dismissLabel
+            if (label != null) {
                 TextButton(onClick = onDismiss) {
-                    Text(if (update != null && !ready) "Later" else "Close")
+                    Text(label)
                 }
             }
         },
+    )
+}
+
+internal data class UpdateDialogButtonLabels(
+    val confirmLabel: String?,
+    val dismissLabel: String?,
+)
+
+/**
+ * Button labels for each dialog state. The "up to date" state gets a single
+ * "Close" confirm button and no dismiss button — previously both buttons
+ * rendered as "Close".
+ */
+internal fun updateDialogButtonLabels(state: UpdateUiState): UpdateDialogButtonLabels {
+    val ready = state.downloadedFile != null
+    val confirmLabel = when {
+        state.checking || state.downloading -> null
+        state.error != null -> "Try again"
+        ready -> if (state.installBlocked) "Allow installs" else "Install update"
+        state.update != null -> "Update now"
+        else -> "Close"
+    }
+    val dismissLabel = when {
+        state.checking || state.downloading -> null
+        state.update != null && !ready -> "Later"
+        state.error != null -> "Close"
+        ready -> "Close"
+        else -> null
+    }
+    return UpdateDialogButtonLabels(
+        confirmLabel = confirmLabel,
+        dismissLabel = dismissLabel,
     )
 }
