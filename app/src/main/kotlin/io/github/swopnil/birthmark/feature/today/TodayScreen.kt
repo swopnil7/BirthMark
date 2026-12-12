@@ -154,6 +154,30 @@ fun TodayScreen(
             }
         }
 
+        if (state.favorites.isNotEmpty()) {
+            item {
+                SectionHeader(title = "Favorites")
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    state.favorites.forEachIndexed { index, entry ->
+                        UpcomingRow(
+                            entry = entry,
+                            dateFormatter = dateFormatters.short,
+                            shape = when {
+                                state.favorites.size == 1 -> UpcomingSingleShape
+                                index == 0 -> UpcomingTopShape
+                                index == state.favorites.lastIndex -> UpcomingBottomShape
+                                else -> UpcomingMiddleShape
+                            },
+                            onClick = { onPersonClick(entry.person.id) },
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             SectionHeader(
                 title = "Coming up",

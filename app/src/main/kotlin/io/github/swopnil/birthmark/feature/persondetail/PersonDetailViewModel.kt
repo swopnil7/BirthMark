@@ -36,12 +36,14 @@ data class PersonDetailUiState(
     val defaultReminderTime: LocalTime = LocalTime.of(9, 0),
     val activeCalendarIds: Set<String> = CalendarSystems.allIds,
     val eventScope: EventScope = EventScope.BIRTHDAYS_ONLY,
+    val isFavorite: Boolean = false,
 )
 
 private data class DetailSettings(
     val eventScope: EventScope,
     val defaultReminderTime: LocalTime,
     val activeCalendarIds: Set<String>,
+    val favoritePersonIds: Set<Long>,
 )
 
 class PersonDetailViewModel(
@@ -67,6 +69,7 @@ class PersonDetailViewModel(
                             eventScope = settings.eventScope,
                             defaultReminderTime = settings.defaultReminderTime,
                             activeCalendarIds = settings.activeCalendarIds,
+                            favoritePersonIds = settings.favoritePersonIds,
                         )
                     }
                     .distinctUntilChanged(),
@@ -87,6 +90,7 @@ class PersonDetailViewModel(
                         defaultReminderTime = settings.defaultReminderTime,
                         activeCalendarIds = settings.activeCalendarIds,
                         eventScope = settings.eventScope,
+                        isFavorite = person.id in settings.favoritePersonIds,
                     )
                     loadLinkedContact(person)
                 }
@@ -107,6 +111,14 @@ class PersonDetailViewModel(
             if (_uiState.value.person?.contactId == contactId) {
                 _uiState.value = _uiState.value.copy(linkedContact = linked)
             }
+        }
+    }
+
+    fun toggleFavorite() {
+        val person = _uiState.value.person ?: return
+        val favorite = ! _uiState.value.isFavorite
+        viewModelScope.launch {
+            settingsRepository.setFavoritePerson(person.id, favorite)
         }
     }
 

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 data class TodayUiState(
     val today: LocalDate = LocalDate.now(),
     val todayPeople: List<PersonEventOccurrence> = emptyList(),
+    val favorites: List<PersonEventOccurrence> = emptyList(),
     val upcoming: List<PersonEventOccurrence> = emptyList(),
     val totalPeople: Int = 0,
     val thisMonth: Int = 0,
@@ -33,8 +34,11 @@ class TodayViewModel(
 ) : ViewModel() {
     val uiState = combine(
         repository.observePeople(),
-        settingsRepository.settings.map { it.eventScope }.distinctUntilChanged(),
-    ) { people, scope ->
+        settingsRepository.settings
+            .map { it.eventScope to it.favoritePersonIds }
+            .distinctUntilChanged(),
+    ) { people, settingsPair ->
+        val (scope, favoriteIds) = settingsPair
         val today = LocalDate.now()
         val visiblePeople = people.filter {
             scope.includesOtherEvents || it.birthday != null
@@ -46,6 +50,7 @@ class TodayViewModel(
         TodayUiState(
             today = today,
             todayPeople = occurrences.filter { it.next.daysUntil == 0L },
+            favorites = occurrences.filter { it.person.id in favoriteIds }.take(3),
             upcoming = occurrences.filter { it.next.daysUntil > 0L }.take(3),
             totalPeople = visiblePeople.size,
             thisMonth = occurrences.count {

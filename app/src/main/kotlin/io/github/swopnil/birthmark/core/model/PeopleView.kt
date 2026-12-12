@@ -44,12 +44,15 @@ data class PeopleViewFilters(
     val event: PeopleEventFilter? = null,
     val tag: String? = null,
     val sort: PeopleSort = PeopleSort.UPCOMING,
+    val favoritesOnly: Boolean = false,
+    val favoritePersonIds: Set<Long> = emptySet(),
 ) {
     val isActive: Boolean
         get() = query.isNotBlank() ||
             relationship != null ||
             event != null ||
             tag != null ||
+            favoritesOnly ||
             sort != PeopleSort.UPCOMING
 }
 
@@ -81,6 +84,7 @@ fun List<PersonWithNext>.applyPeopleViewItems(
     .filter { item ->
         val person = item.person
         (filters.relationship == null || person.relationship == filters.relationship) &&
+            (!filters.favoritesOnly || person.id in filters.favoritePersonIds) &&
             (filters.event == null || filters.event.matches(person)) &&
             (filters.tag == null || person.tags.any { it.equals(filters.tag, ignoreCase = true) }) &&
             person.matchesPeopleQuery(filters.query)

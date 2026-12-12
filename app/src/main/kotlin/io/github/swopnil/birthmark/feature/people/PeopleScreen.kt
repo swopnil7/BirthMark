@@ -287,6 +287,7 @@ fun PeopleScreen(
             onRelationshipChange = viewModel::onRelationshipFilterChange,
             onEventChange = viewModel::onEventFilterChange,
             onTagChange = viewModel::onTagFilterChange,
+            onFavoritesOnlyChange = viewModel::onFavoritesOnlyChange,
             onClearFilters = viewModel::clearFilters,
         )
     }

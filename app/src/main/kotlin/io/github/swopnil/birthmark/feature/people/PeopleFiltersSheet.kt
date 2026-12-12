@@ -44,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,13 +84,14 @@ internal fun PeopleFiltersSheet(
     onRelationshipChange: (Relationship?) -> Unit,
     onEventChange: (PeopleEventFilter?) -> Unit,
     onTagChange: (String?) -> Unit,
+    onFavoritesOnlyChange: (Boolean) -> Unit,
     onClearFilters: () -> Unit,
 ) {
     val activeFilterCount = listOfNotNull(
         state.relationshipFilter,
         state.eventFilter,
         state.tagFilter,
-    ).size
+    ).size + if (state.favoritesOnly) 1 else 0
     val relationshipOptions = listOf("All") + Relationship.entries.map { it.label }
     val relationshipIndex = state.relationshipFilter
         ?.let { Relationship.entries.indexOf(it) + 1 }
@@ -135,6 +137,32 @@ internal fun PeopleFiltersSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(20.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Favorites only",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Star a person on their profile to pin them here",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = state.favoritesOnly,
+                    onCheckedChange = onFavoritesOnlyChange,
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
 
             FilterChipGroup(
                 title = "Relationship",

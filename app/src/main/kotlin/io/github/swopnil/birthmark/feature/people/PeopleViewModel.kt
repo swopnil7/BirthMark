@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 data class PersonListItem(
     val person: Person,
     val next: PersonEventOccurrence?,
+    val isFavorite: Boolean = false,
 )
 
 @Immutable
@@ -38,6 +39,7 @@ data class PeopleUiState(
     val relationshipFilter: Relationship? = null,
     val eventFilter: PeopleEventFilter? = null,
     val tagFilter: String? = null,
+    val favoritesOnly: Boolean = false,
     val sort: PeopleSort = PeopleSort.UPCOMING,
     val people: List<PersonListItem> = emptyList(),
     val allTags: List<String> = emptyList(),
@@ -49,6 +51,7 @@ data class PeopleUiState(
             relationshipFilter != null ||
             eventFilter != null ||
             tagFilter != null ||
+            favoritesOnly ||
             sort != PeopleSort.UPCOMING
 }
 
@@ -58,12 +61,14 @@ private data class PeopleFilters(
     val event: PeopleEventFilter?,
     val tag: String?,
     val sort: PeopleSort,
+    val favoritesOnly: Boolean,
 )
 
 private data class ScopedPeople(
     val people: List<PersonWithNext>,
     val allTags: List<String>,
     val scope: EventScope,
+    val favoritePersonIds: Set<Long>,
 )
 
 class PeopleViewModel(
@@ -74,6 +79,7 @@ class PeopleViewModel(
     private val relationshipFilter = MutableStateFlow<Relationship?>(null)
     private val eventFilter = MutableStateFlow<PeopleEventFilter?>(null)
     private val tagFilter = MutableStateFlow<String?>(null)
+    private val favoritesOnly = MutableStateFlow(false)
     private val sort = MutableStateFlow(PeopleSort.UPCOMING)
 
     init {
@@ -89,7 +95,7 @@ class PeopleViewModel(
         }
     }
 
-    private val filters = combine(
+    private val baseFilters = combine(
         query,
         relationshipFilter,
         eventFilter,
@@ -102,13 +108,20 @@ class PeopleViewModel(
             event = event,
             tag = tag,
             sort = currentSort,
+            favoritesOnly = false,
         )
+    }
+
+    private val filters = combine(baseFilters, favoritesOnly) { base, favorites ->
+        base.copy(favoritesOnly = favorites)
     }
 
     private val scopedPeople = combine(
         repository.observePeople(),
-        settingsRepository.settings.map { it.eventScope }.distinctUntilChanged(),
-    ) { people, scope ->
+        settingsRepository.settings.map { it.eventScope to it.favoritePersonIds }
+            .distinctUntilChanged(),
+    ) { people, settingsPair ->
+        val (scope, favoriteIds) = settingsPair
         val today = LocalDate.now()
         val visiblePeople = people.filter {
             scope.includesOtherEvents || it.birthday != null
@@ -122,6 +135,7 @@ class PeopleViewModel(
                 .distinctBy { it.lowercase() }
                 .sortedBy { it.lowercase() },
             scope = scope,
+            favoritePersonIds = favoriteIds,
         )
     }.flowOn(Dispatchers.Default)
 
@@ -137,14 +151,23 @@ class PeopleViewModel(
                 event = eventFilter,
                 tag = currentFilters.tag,
                 sort = currentFilters.sort,
+                favoritesOnly = currentFilters.favoritesOnly,
+                favoritePersonIds = scoped.favoritePersonIds,
             ),
-        ).map { item -> PersonListItem(item.person, item.next) }
+        ).map { item ->
+            PersonListItem(
+                person = item.person,
+                next = item.next,
+                isFavorite = item.person.id in scoped.favoritePersonIds,
+            )
+        }
 
         PeopleUiState(
             query = currentFilters.query,
             relationshipFilter = currentFilters.relationship,
             eventFilter = eventFilter,
             tagFilter = currentFilters.tag,
+            favoritesOnly = currentFilters.favoritesOnly,
             sort = currentFilters.sort,
             people = filtered,
             allTags = scoped.allTags,
@@ -173,6 +196,10 @@ class PeopleViewModel(
         tagFilter.value = value
     }
 
+    fun onFavoritesOnlyChange(value: Boolean) {
+        favoritesOnly.value = value
+    }
+
     fun onSortChange(value: PeopleSort) {
         sort.value = value
     }
@@ -182,6 +209,7 @@ class PeopleViewModel(
         relationshipFilter.value = null
         eventFilter.value = null
         tagFilter.value = null
+        favoritesOnly.value = false
         sort.value = PeopleSort.UPCOMING
     }
 }

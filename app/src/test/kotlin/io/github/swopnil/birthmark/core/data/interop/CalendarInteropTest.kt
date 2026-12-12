@@ -5,6 +5,9 @@ import io.github.swopnil.birthmark.core.calendar.CalendarDate
 import io.github.swopnil.birthmark.core.model.EventType
 import io.github.swopnil.birthmark.core.model.Person
 import io.github.swopnil.birthmark.core.model.PersonEvent
+import io.github.swopnil.birthmark.core.model.PeopleViewFilters
+import io.github.swopnil.birthmark.core.model.PersonWithNext
+import io.github.swopnil.birthmark.core.model.applyPeopleViewItems
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Test
@@ -164,6 +167,20 @@ class CalendarInteropTest {
 
         assertThat(entries).hasSize(1)
         assertThat(entries[0].date).isEqualTo(LocalDate.of(1995, 12, 26))
+    }
+
+    @Test
+    fun `favorites only filter keeps starred people`() {
+        val items = listOf(
+            PersonWithNext(person(id = 1L, name = "Asha"), null),
+            PersonWithNext(person(id = 2L, name = "Bikash"), null),
+        )
+
+        val filtered = items.applyPeopleViewItems(
+            PeopleViewFilters(favoritesOnly = true, favoritePersonIds = setOf(2L)),
+        )
+
+        assertThat(filtered.map { it.person.id }).containsExactly(2L)
     }
 
     @Test
