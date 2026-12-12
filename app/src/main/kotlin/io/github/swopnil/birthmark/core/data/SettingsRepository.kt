@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -45,6 +46,11 @@ data class UserSettings(
     val ignoredUpdateVersion: String? = null,
     val savedPeopleViews: List<SavedPeopleView> = emptyList(),
     val onboardingCompleted: Boolean = false,
+    val widgetTransparent: Boolean = false,
+    val favoritePersonIds: Set<Long> = emptySet(),
+    val autoBackupEnabled: Boolean = false,
+    val autoBackupFolderUri: String? = null,
+    val autoBackupLastRunMillis: Long? = null,
 )
 
 private val Context.settingsDataStore by preferencesDataStore(name = "birthmark_settings")
@@ -102,6 +108,15 @@ class SettingsRepository(
                 ?.takeIf { it.isNotBlank() },
             savedPeopleViews = decodeSavedViews(preferences[Keys.SAVED_PEOPLE_VIEWS]),
             onboardingCompleted = preferences[Keys.ONBOARDING_COMPLETED] ?: false,
+            widgetTransparent = preferences[Keys.WIDGET_TRANSPARENT] ?: false,
+            favoritePersonIds = preferences[Keys.FAVORITE_PERSON_IDS]
+                ?.mapNotNull { it.toLongOrNull() }
+                ?.toSet()
+                ?: emptySet(),
+            autoBackupEnabled = preferences[Keys.AUTO_BACKUP_ENABLED] ?: false,
+            autoBackupFolderUri = preferences[Keys.AUTO_BACKUP_FOLDER_URI]
+                ?.takeIf { it.isNotBlank() },
+            autoBackupLastRunMillis = preferences[Keys.AUTO_BACKUP_LAST_RUN],
         )
 
     suspend fun setDynamicColor(enabled: Boolean) {
@@ -177,6 +192,39 @@ class SettingsRepository(
         context.settingsDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
 
+    suspend fun setWidgetTransparent(transparent: Boolean) {
+        context.settingsDataStore.edit { it[Keys.WIDGET_TRANSPARENT] = transparent }
+    }
+
+    suspend fun setFavoritePerson(personId: Long, favorite: Boolean) {
+        if (personId <= 0L) return
+        context.settingsDataStore.edit { preferences ->
+            val current = preferences[Keys.FAVORITE_PERSON_IDS]
+                ?.mapNotNull { it.toLongOrNull() }
+                ?.toMutableSet()
+                ?: mutableSetOf()
+            if (favorite) {
+                current += personId
+            } else {
+                current -= personId
+            }
+            preferences[Keys.FAVORITE_PERSON_IDS] = current.map { it.toString() }.toSet()
+        }
+    }
+
+    suspend fun setAutoBackup(enabled: Boolean, folderUri: String?) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[Keys.AUTO_BACKUP_ENABLED] = enabled && !folderUri.isNullOrBlank()
+            if (!folderUri.isNullOrBlank()) {
+                preferences[Keys.AUTO_BACKUP_FOLDER_URI] = folderUri
+            }
+        }
+    }
+
+    suspend fun setAutoBackupLastRun(epochMillis: Long) {
+        context.settingsDataStore.edit { it[Keys.AUTO_BACKUP_LAST_RUN] = epochMillis }
+    }
+
     suspend fun savePeopleView(view: SavedPeopleView) {
         val name = view.name.trim().take(40)
         if (name.isBlank()) return
@@ -215,6 +263,11 @@ class SettingsRepository(
         val IGNORED_UPDATE_VERSION = stringPreferencesKey("ignored_update_version")
         val SAVED_PEOPLE_VIEWS = stringPreferencesKey("saved_people_views")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val WIDGET_TRANSPARENT = booleanPreferencesKey("widget_transparent")
+        val FAVORITE_PERSON_IDS = stringSetPreferencesKey("favorite_person_ids")
+        val AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
+        val AUTO_BACKUP_FOLDER_URI = stringPreferencesKey("auto_backup_folder_uri")
+        val AUTO_BACKUP_LAST_RUN = longPreferencesKey("auto_backup_last_run")
     }
 }
 
