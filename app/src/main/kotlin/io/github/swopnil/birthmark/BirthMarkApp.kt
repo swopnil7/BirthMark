@@ -2,10 +2,15 @@ package io.github.swopnil.birthmark
 
 import android.app.Application
 import io.github.swopnil.birthmark.di.appModule
+import io.github.swopnil.birthmark.widget.WidgetUpdateObserver
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.koin.core.context.startKoin
 
-class BirthMarkApp : Application() {
+class BirthMarkApp : Application(), KoinComponent {
+    private val widgetUpdateObserver: WidgetUpdateObserver by inject()
+
     override fun onCreate() {
         super.onCreate()
         System.setProperty(
@@ -16,5 +21,6 @@ class BirthMarkApp : Application() {
             androidContext(this@BirthMarkApp)
             modules(appModule)
         }
+        widgetUpdateObserver.start()
     }
 }

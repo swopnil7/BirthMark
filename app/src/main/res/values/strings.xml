@@ -15,4 +15,18 @@
     <string name="qs_tile_no_birthdays_yet">No events yet</string>
     <string name="qs_tile_subtitle_birthdays">Events today</string>
     <string name="qs_tile_no_soon">No events soon</string>
+
+    <string name="widget_next_up_name">Next up</string>
+    <string name="widget_next_up_description">Upcoming birthdays and events</string>
+    <string name="widget_next_up_compact_name">Next up compact</string>
+    <string name="widget_next_up_compact_description">The next upcoming birthday or event</string>
+    <string name="widget_next_up_title">Next up</string>
+    <string name="widget_next_up_see_all">See all</string>
+    <string name="widget_next_up_empty_title">Nothing coming up</string>
+    <string name="widget_next_up_empty_body">Add birthdays and events to see them here</string>
+    <string name="widget_birthday">Birthday</string>
+    <string name="widget_birthday_turns">Birthday · turns %1$d</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_tomorrow">Tomorrow</string>
+    <string name="widget_in_days">in %1$d days</string>
 </resources>

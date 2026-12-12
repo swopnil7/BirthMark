@@ -20,6 +20,7 @@ import io.github.swopnil.birthmark.feature.settings.SettingsViewModel
 import io.github.swopnil.birthmark.feature.today.TodayViewModel
 import io.github.swopnil.birthmark.feature.trash.TrashViewModel
 import io.github.swopnil.birthmark.feature.update.UpdateViewModel
+import io.github.swopnil.birthmark.widget.WidgetUpdateObserver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +55,7 @@ val appModule = module {
     single { BackupManager(get()) }
     single { ReminderScheduler(androidContext()) }
     single { AppUpdater(androidContext()) }
+    single { WidgetUpdateObserver(androidContext(), get(), get(), get()) }
 
     viewModel { StartupViewModel(get(), get()) }
     viewModel { TodayViewModel(get(), get()) }
